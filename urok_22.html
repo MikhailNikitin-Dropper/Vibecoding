@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Урок 22 — Социальная сеть для класса | Eduson Kids</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+/* ============ Дизайн-токены Eduson Kids ============ */
+:root{
+  --ek-violet:#8C7FF6; --ek-violet-soft:#A79EF9; --ek-violet-deep:#6F61E8; --ek-violet-bg:#F0EEFE;
+  --ek-green:#3DF79D; --ek-green-soft:#7BF9BD; --ek-green-mint:#C9F7E3; --ek-green-pale:#E7FDF2; --ek-green-deep:#0FBF6E;
+  --ek-ink:#17171C; --ek-gray:#8F8F98; --ek-gray-light:#EFEFF2; --ek-line:#E3E3EA;
+  --ek-red:#FF6B6B; --ek-red-soft:#FF8A8A; --ek-red-deep:#E04848; --ek-red-pale:#FFECEC;
+  --f-head:'Inter Tight','Inter','Segoe UI',system-ui,sans-serif;
+  --f-body:'Inter','Segoe UI',system-ui,sans-serif;
+  --f-mono:'JetBrains Mono','Cascadia Mono','Consolas',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--f-body);background:#E9E9F1;color:var(--ek-ink);-webkit-font-smoothing:antialiased}
+
+/* ============ Хром: прогресс, счётчик, подсказка ============ */
+.progress{position:fixed;top:0;left:0;right:0;height:4px;background:rgba(23,23,28,.08);z-index:100}
+.progress__fill{height:100%;width:0%;background:var(--ek-violet);transition:width 300ms ease}
+.counter{position:fixed;top:14px;right:18px;z-index:90;font:600 13px var(--f-body);color:var(--ek-gray);background:#fff;border:1px solid var(--ek-line);padding:6px 14px;border-radius:999px;font-variant-numeric:tabular-nums}
+.counter b{color:var(--ek-ink)}
+.hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:90;font:500 11px var(--f-body);color:var(--ek-gray);background:#fff;border:1px solid var(--ek-line);padding:6px 14px;border-radius:999px;letter-spacing:.03em}
+.hint kbd{font-family:var(--f-mono);background:var(--ek-gray-light);padding:1px 6px;border-radius:4px;font-size:10px;margin:0 2px;color:var(--ek-ink)}
+
+/* ============ Сцена 1280×720 ============ */
+.stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%);border-radius:18px;overflow:hidden;box-shadow:0 30px 90px rgba(23,23,28,.18);background:#fff}
+.slide{position:absolute;inset:0;background:#fff;opacity:0;transform:translateY(26px);transition:opacity 280ms ease,transform 280ms ease;pointer-events:none;font-family:var(--f-head)}
+.slide.active{opacity:1;transform:none;pointer-events:auto}
+.slide.prev{transform:translateY(-26px)}
+.slide--violet{background:var(--ek-violet)}
+.slide--green{background:var(--ek-green)}
+
+/* Номер страницы на контентных слайдах */
+.slide--content::after{content:attr(data-page);position:absolute;right:54px;bottom:30px;font:800 30px/1 var(--f-head);color:var(--ek-ink);opacity:.5}
+
+/* ============ Декор «Орбита» ============ */
+.sl-orbit{position:absolute;inset:0;pointer-events:none}
+.slide--violet .sl-orbit{--decor:#A79EF9;--letter:#C4BEFA}
+.slide--green .sl-orbit{--decor:#7BF9BD;--letter:#C4FCE0}
+.sl-ring{position:absolute;left:50%;top:50%;width:1040px;height:660px;transform:translate(-50%,-50%);border:3px solid var(--decor);border-radius:50%;opacity:.9}
+.sl-ico{position:absolute;color:var(--decor)}
+.sl-letter{position:absolute;border-radius:50%;background:var(--decor);color:var(--letter);display:flex;align-items:center;justify-content:center;font:800 var(--fs,40px)/1 var(--f-head);font-style:normal}
+
+/* ============ Каверы: карточка-окно и спич-бабл ============ */
+.cover-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2}
+.cover-card{position:relative;width:860px;background:#fff;border-radius:28px;box-shadow:0 30px 80px rgba(23,23,28,.18)}
+.card-top{display:flex;justify-content:space-between;align-items:center;padding:24px 30px 0}
+.win-dots{display:flex;gap:9px}
+.win-dots i{width:13px;height:13px;border-radius:50%;background:var(--ek-violet)}
+.win-close{position:relative;width:22px;height:22px}
+.win-close::before,.win-close::after{content:"";position:absolute;left:-1px;top:9px;width:24px;height:4px;border-radius:2px;background:var(--ek-violet)}
+.win-close::before{transform:rotate(45deg)}
+.win-close::after{transform:rotate(-45deg)}
+.cover-card .badge{position:absolute;left:50%;top:-30px;transform:translateX(-50%) rotate(-4deg)}
+.cover-card h1{padding:26px 64px 30px;text-align:center;font:800 50px/1.14 var(--f-head);letter-spacing:-.015em;color:var(--ek-ink)}
+.cover-card .cover-sub{padding:0 80px 34px;text-align:center;font:500 19px/1.5 var(--f-body);color:#3C3C45}
+.cover-card .cover-chips{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 40px 40px}
+.bubble{position:relative;width:660px;background:#EFEFF1;border-radius:30px;padding:56px 70px;text-align:center}
+.bubble::after{content:"";position:absolute;right:56px;bottom:-24px;width:0;height:0;border-left:38px solid transparent;border-top:28px solid #EFEFF1}
+.bubble h1{font:800 42px/1.25 var(--f-head);letter-spacing:-.01em;color:var(--ek-ink)}
+.bubble p{margin-top:16px;font:500 18px/1.5 var(--f-body);color:#3C3C45}
+
+/* ============ Стикер-бейдж и чипы ============ */
+.badge{display:inline-block;background:var(--ek-green);color:var(--ek-ink);font:800 24px/1 var(--f-head);padding:13px 22px;border-radius:13px;transform:rotate(-3deg);box-shadow:0 10px 24px rgba(23,23,28,.10)}
+.badge--violet{background:var(--ek-violet);color:#fff}
+.badge--sm{font-size:16px;padding:9px 16px;border-radius:10px}
+.chip{display:inline-block;font:700 14px/1 var(--f-body);padding:8px 14px;border-radius:999px;background:var(--ek-violet-bg);color:var(--ek-violet-deep)}
+.chip--green{background:var(--ek-green-pale);color:var(--ek-green-deep)}
+.chip--gray{background:var(--ek-gray-light);color:#3C3C45}
+
+/* ============ Контентные слайды ============ */
+.sl-body{position:absolute;inset:0;padding:56px 80px 62px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+h2{font:800 38px/1.16 var(--f-head);letter-spacing:-.01em;color:var(--ek-ink)}
+.acc{color:var(--ek-violet-deep)}
+.sl-body>p, .col p{font:500 18px/1.5 var(--f-body);color:#3C3C45}
+.code-chip{font-family:var(--f-mono);font-weight:700;font-size:.88em;background:var(--ek-violet-bg);color:var(--ek-violet-deep);padding:2px 8px;border-radius:8px;white-space:nowrap}
+.hl{color:var(--ek-violet-deep);font-weight:700}
+.out-chip{font-family:var(--f-mono);font-weight:700;font-size:.88em;background:var(--ek-green-pale);color:#0B7A48;padding:2px 8px;border-radius:8px;white-space:nowrap}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;align-items:stretch}
+
+.info-card{background:#F5F5F9;border-radius:18px;padding:18px 22px;font:500 16px/1.55 var(--f-body);color:#3C3C45}
+.info-card h3{font:800 19px/1.3 var(--f-head);color:var(--ek-ink);margin-bottom:8px}
+.ek-note{background:var(--ek-violet-bg);border-left:4px solid var(--ek-violet);border-radius:0 14px 14px 0;padding:14px 20px;font:600 17px/1.5 var(--f-body);color:#3C3560}
+.ek-note--green{background:var(--ek-green-pale);border-left-color:var(--ek-green-deep);color:#0B5B39}
+.ek-note--red{background:var(--ek-red-pale);border-left-color:var(--ek-red);color:#7A2E2E}
+
+ul.clean{list-style:none;display:flex;flex-direction:column;gap:10px}
+ul.clean li{display:flex;gap:14px;align-items:flex-start;font:500 17.5px/1.5 var(--f-body);color:#3C3C45}
+ul.clean li::before{content:'—';flex:0 0 auto;color:var(--ek-violet-deep);font-weight:800}
+
+ol.steps{list-style:none;counter-reset:step;display:flex;flex-direction:column;gap:12px}
+ol.steps li{counter-increment:step;display:flex;gap:16px;align-items:center;padding:14px 20px;background:#F5F5F9;border-radius:16px;font:500 17.5px/1.45 var(--f-body);color:#2E2E36}
+ol.steps li::before{content:counter(step);flex:0 0 40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--ek-violet);font:800 18px var(--f-head);color:#fff}
+ol.steps li:last-child::before{background:var(--ek-green);color:var(--ek-ink)}
+ol.steps.steps--tight{gap:8px}
+ol.steps.steps--tight li{padding:9px 16px;font-size:15.5px;gap:12px}
+ol.steps.steps--tight li::before{flex-basis:32px;height:32px;font-size:14px}
+
+.q-label{font:700 13px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;color:var(--ek-gray)}
+
+/* ============ План занятия (agenda) ============ */
+.agenda{display:flex;flex-direction:column;gap:8px}
+.agenda-row{display:flex;gap:16px;align-items:center;padding:10px 18px;background:#F5F5F9;border-radius:14px}
+.agenda-row .t{flex:0 0 84px;text-align:center;font:800 14px/1 var(--f-mono);color:var(--ek-ink);background:var(--ek-green);border-radius:999px;padding:8px 0}
+.agenda-row .tt{font:700 16.5px/1.3 var(--f-head);color:var(--ek-ink)}
+.agenda-row .dd{font:500 14px/1.4 var(--f-body);color:var(--ek-gray)}
+
+/* ============ Ключ-значение (привычки, шпаргалки) ============ */
+.kv{display:flex;flex-direction:column}
+.kv-row{display:grid;grid-template-columns:250px 1fr;gap:18px;align-items:start;padding:11px 4px;border-bottom:1.5px solid var(--ek-line)}
+.kv-row:last-child{border-bottom:none}
+.kv-row .k{font:800 14px/1.35 var(--f-head);letter-spacing:.05em;text-transform:uppercase;color:var(--ek-violet-deep);padding-top:2px}
+.kv-row .v{font:500 16.5px/1.5 var(--f-body);color:#3C3C45}
+
+/* ============ Окно кода (статичное) ============ */
+.code-win{background:#fff;border:2.5px solid var(--ek-ink);border-radius:16px;overflow:hidden;font-family:var(--f-mono);box-shadow:10px 10px 0 rgba(140,127,246,.14)}
+.code-head{display:flex;align-items:center;justify-content:space-between;padding:9px 16px;border-bottom:2px solid var(--ek-ink)}
+.code-head .win-dots i{width:11px;height:11px}
+.lang-badge{font:700 11px var(--f-mono);letter-spacing:.14em;color:var(--ek-gray)}
+.code-body{padding:14px 20px;font:500 14.5px/1.6 var(--f-mono);color:var(--ek-ink);white-space:pre;overflow:auto;max-height:400px;tab-size:4}
+.code-body .cm{color:var(--ek-gray)}
+.code-body .st{color:var(--ek-green-deep)}
+.code-body .kw{color:var(--ek-violet-deep);font-weight:700}
+
+/* ============ Терминал (тёмное окно) ============ */
+.term{background:var(--ek-ink);border-radius:16px;overflow:hidden;font-family:var(--f-mono);box-shadow:10px 10px 0 rgba(23,23,28,.12)}
+.term-head{display:flex;align-items:center;justify-content:space-between;padding:9px 16px;border-bottom:1px solid rgba(255,255,255,.14)}
+.term-head .win-dots i{width:11px;height:11px;background:var(--ek-green)}
+.term-head .lang-badge{color:rgba(255,255,255,.5)}
+.term-body{padding:14px 20px;font:500 14.5px/1.62 var(--f-mono);color:var(--ek-green);white-space:pre-wrap;word-break:break-word;overflow:auto;max-height:420px}
+.term-body .usr{color:#fff}
+.term-body .dim{color:rgba(255,255,255,.55)}
+
+/* ============ Промпт-карточка (диалог с DeepSeek) ============ */
+.prompt-card{position:relative;background:var(--ek-violet-bg);border:2.5px solid var(--ek-violet);border-radius:18px;padding:20px 26px 18px;box-shadow:10px 10px 0 rgba(140,127,246,.18)}
+.prompt-card .pc-tag{position:absolute;top:-16px;left:22px;background:var(--ek-violet);color:#fff;font:800 14px/1 var(--f-head);padding:9px 16px;border-radius:10px;transform:rotate(-2deg);box-shadow:0 8px 18px rgba(23,23,28,.12)}
+.prompt-card .pc-text{margin-top:6px;font:500 15px/1.62 var(--f-mono);color:#2E2A52;white-space:pre-wrap}
+.prompt-card .pc-text .hl{color:var(--ek-violet-deep)}
+.prompt-card--copy .pc-tag{background:var(--ek-green);color:var(--ek-ink)}
+
+/* ============ Сравнение (vs) ============ */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
+.vs-col{border-radius:18px;padding:20px 24px}
+.vs-col h4{font:800 15px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}
+.vs-col p{font:500 16px/1.55 var(--f-body)}
+.vs-col .note{margin-top:12px;font:500 13.5px/1.4 var(--f-body);opacity:.75}
+.vs-col--plain{background:var(--ek-gray-light);color:#3C3C45}
+.vs-col--plain h4{color:var(--ek-gray)}
+.vs-col--win{background:var(--ek-green-pale);color:#124F35;border:2px solid var(--ek-green-soft)}
+.vs-col--win h4{color:var(--ek-green-deep)}
+
+/* ============ Квиз с раскрытием ответа ============ */
+.quiz-box{background:#F5F5F9;border:2.5px solid var(--ek-ink);border-radius:18px;padding:22px 26px;box-shadow:10px 10px 0 rgba(61,247,157,.25)}
+.quiz-box .q-num{display:inline-block;background:var(--ek-green);color:var(--ek-ink);font:800 13px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;padding:8px 14px;border-radius:999px;margin-bottom:14px}
+.quiz-box .q-text{font:700 21px/1.42 var(--f-head);color:var(--ek-ink)}
+.quiz-answer{margin-top:16px}
+.quiz-btn{border:0;border-radius:12px;padding:12px 22px;font:800 15px/1 var(--f-head);cursor:pointer;background:var(--ek-violet);color:#fff;transition:background .15s}
+.quiz-btn:hover{background:var(--ek-violet-deep)}
+.quiz-reveal{display:none;margin-top:14px;background:var(--ek-green-pale);border-left:4px solid var(--ek-green-deep);border-radius:0 14px 14px 0;padding:14px 20px;font:500 16.5px/1.55 var(--f-body);color:#0B5B39}
+.quiz-reveal.show{display:block}
+.quiz-reveal p+p{margin-top:8px}
+
+/* Появление контента */
+.slide.active .info-card,.slide.active ul.clean li,.slide.active ol.steps li,.slide.active .grid-2>*,.slide.active .grid-3>*,.slide.active .agenda-row,.slide.active .kv-row{animation:reveal 450ms ease backwards}
+.slide.active .info-card:nth-child(2),.slide.active ul.clean li:nth-child(2),.slide.active ol.steps li:nth-child(2),.slide.active .grid-2>*:nth-child(2),.slide.active .grid-3>*:nth-child(2),.slide.active .agenda-row:nth-child(2),.slide.active .kv-row:nth-child(2){animation-delay:80ms}
+.slide.active ul.clean li:nth-child(3),.slide.active ol.steps li:nth-child(3),.slide.active .grid-3>*:nth-child(3),.slide.active .agenda-row:nth-child(3),.slide.active .kv-row:nth-child(3){animation-delay:160ms}
+.slide.active ol.steps li:nth-child(4),.slide.active .agenda-row:nth-child(4),.slide.active .kv-row:nth-child(4){animation-delay:240ms}
+.slide.active ol.steps li:nth-child(5),.slide.active .agenda-row:nth-child(5),.slide.active .kv-row:nth-child(5){animation-delay:320ms}
+.slide.active .agenda-row:nth-child(6),.slide.active ol.steps li:nth-child(6),.slide.active .kv-row:nth-child(6){animation-delay:400ms}
+.slide.active .agenda-row:nth-child(7),.slide.active ol.steps li:nth-child(7),.slide.active .kv-row:nth-child(7){animation-delay:480ms}
+@keyframes reveal{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.slide.active .info-card,.slide.active ul.clean li,.slide.active ol.steps li,.slide.active .grid-2>*,.slide.active .grid-3>*,.slide.active .agenda-row,.slide.active .kv-row{animation:none}}
+
+/* ============ Заметки преподавателя ============ */
+.notes{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--ek-line);box-shadow:0 -16px 40px rgba(23,23,28,.10);padding:20px 40px;z-index:95;max-height:40vh;overflow-y:auto;transform:translateY(100%);transition:transform 300ms ease}
+.notes.active{transform:translateY(0)}
+.notes__header{font:800 11px var(--f-head);letter-spacing:.2em;text-transform:uppercase;color:var(--ek-violet-deep);margin-bottom:8px}
+.notes__body{font:500 15px/1.55 var(--f-body);color:#3C3C45}
+
+:focus-visible{outline:3px solid var(--ek-violet-soft);outline-offset:2px;border-radius:6px}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(23,23,28,.15);border-radius:4px}
+</style>
+</head>
+<body>
+
+<div class="progress"><div class="progress__fill" id="progress"></div></div>
+<div class="counter"><b id="current">1</b> / <span id="total">38</span></div>
+
+<main class="stage" id="deck">
+<section class="slide slide--violet active"
+  data-notes="Поприветствуйте группу. Итоговый урок модуля 5: каждый соберёт classnet/app.py — соцсеть класса на Streamlit. Скелет — ваш notes/app.py урока 21: вход и регистрация переезжают в соцсеть как есть. Сверху — общая лента постов, аватарки, лайки, комментарии и подписки. Аватарку по описанию нарисует нейросеть Pollinations: ей не нужны ни ключ, ни регистрация. Если сервис не ответит, запасную аватарку подберёт DeepSeek со школьным ключом. Обязательный минимум к 44-й минуте — каркас и правки 1–3: лента, аватарки, лайки и комментарии. Правка 4, подписки, — у всех, если успеваем, иначе на вашем экране. Правка 5 — публикация: кто успеет, выложит соцсеть в интернет со своего аккаунта GitHub и Streamlit Cloud, как на уроке 10, и одноклассники зайдут в неё по ссылке со своих компьютеров. Остальные опубликуют дома. Ключ DeepSeek — школьный, он лежит в .env, а в облаке — в Secrets; в коде его нет.">
+<div class="sl-orbit">
+    <i class="sl-ring"></i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:75px;top:20px;width:150px;height:150px;transform:rotate(-10deg)"><use href="#ek-i-trophy"/></svg>
+    <i class="sl-letter" style="left:466px;top:13px;width:78px;height:78px;--fs:36px">L</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1040px;top:15px;width:130px;height:130px;transform:rotate(12deg)"><use href="#ek-i-heart"/></svg>
+    <i class="sl-letter" style="left:68px;top:268px;width:100px;height:100px;--fs:46px">I</i>
+    <i class="sl-letter" style="left:1137px;top:327px;width:95px;height:95px;--fs:44px">K</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:102px;top:532px;width:125px;height:125px;transform:rotate(-15deg)"><use href="#ek-i-star"/></svg>
+    <i class="sl-letter" style="left:726px;top:613px;width:78px;height:78px;--fs:36px">E</i>
+    <i class="sl-letter" style="left:300px;top:590px;width:70px;height:70px;--fs:32px">S</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1045px;top:540px;width:110px;height:110px;transform:rotate(8deg)"><use href="#ek-i-gem"/></svg>
+  </div>
+  <div class="cover-center">
+    <div class="cover-card">
+      <div class="badge">Урок №22</div>
+      <div class="card-top"><span class="win-dots"><i></i><i></i><i></i></span><span class="win-close"></span></div>
+      <h1>Социальная сеть<br>для класса</h1>
+      <p class="cover-sub">Соберём из деталей модуля соцсеть класса: посты, лайки, комментарии, подписки и аватарка у каждого — её нарисует нейросеть по вашему описанию.</p>
+      <div class="cover-chips"><span class="chip chip--green">SQLite</span><span class="chip">Streamlit</span><span class="chip chip--gray">Pollinations</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Теории — минимум: к 8-й минуте каждый уже копирует промпт разминки из чата группы. Промпты, команды и файлы ученики получают только от вас в чате группы: файла слайдов у них нет, а со слайда в демонстрации экрана текст не скопировать. Контрольные точки: к 14-й минуте avatar.py нарисовал avatar_test.jpg или честно написал, что картинки нет, и напечатал запасную аватарку; к 25-й — anya и borya в двух вкладках видят посты друг друга; к 33-й — у anya нарисованная аватарка в сайдбаре и у постов; к 38-й — ❤️ ставится и снимается; к 44-й — комментарии под постами; к 48-й — подписки и лента «Мои подписки»; у успевающих к 53-й — ссылка на опубликованную соцсеть в чате группы. Это самый плотный урок модуля: к правке 3 файл вырастет примерно до 400 строк, к правке 5 — примерно до 450, одна перегенерация займёт около 2 минут. Пока DeepSeek печатает файл, объясняйте идеи из заметки слайда с промптом. У правок 2–4 следующий слайд — разбор: показывайте его, пока файл печатается. У разминки и правки 1 следующий слайд — вторая часть того же промпта (слайды 8 и 22): разбирайте её, а разбор правки 1 — на слайде 23. Каркас разбираем после запуска, на слайде 18. Если группа отстаёт, действуйте так. К 25-й каркас не работает у многих — пришлите в чат группы app_base.py (пункт 1 ниже) и фразу для запасной копии. К 38-й лайки не работают у многих — так же app_2.py. К 44-й правка 3 готова не у большинства — правку 4 покажите на своём экране в lesson-22-demo с 44-й по 47-ю минуту, её промпт будет в lesson22-dz.txt; тогда подписки из карточки закрыты частично. Правка 5 — публикация: её начинают раньше те, у кого правка 3 заработала до 44-й минуты (правило — в заметке слайда 30). Всей группе слайды 30–31 покажите на 48-й минуте, около минуты на оба: что делает правка 5, как соцсеть попадает в интернет и что промпт и шаги публикации есть в lesson22-dz.txt. Квизы, отладка и привычки — с 49-й по 53-ю, демо слайда 36 — с 53-й по 57-ю, последние 3 минуты — чтобы все сохранили файлы ДЗ. Если у ученика правка сломала файл и за 2 минуты не чинится, пришлите ему в чат группы копию этапа, а следом — фразу «Мой app.py теперь такой — дальше правь его, а не прошлую версию:». Ученик копирует копию в lesson-22/classnet через проводник Windows или Finder, открывает её щелчком в проводнике VS Code, выделяет всё (Ctrl+A, на Mac — Cmd+A) и копирует, потом открывает classnet/app.py, выделяет в нём всё, вставляет и сохраняет (Ctrl+S, на Mac — Cmd+S). Следующее сообщение в том же чате DeepSeek он начинает этой фразой, ниже вставляет весь код копии, а под ним — промпт следующей правки. Перед уроком обязательно. 1) Прогоните всю цепочку промптов на своём ключе, вместе с правками 4 и 5. Для каркаса вставьте в промпт app.py урока 21 после правки 3 — копию app_3.py из подготовки урока 21. Сохраните копии этапов: avatar.py, app_base.py, app_1.py, app_2.py, app_3.py, app_4.py, app_5.py. Отдельно приготовьте app_21.py — ту же копию app_3.py урока 21: её получит тот, у кого нет рабочего app.py урока 21. Ключа в копиях нет. Промпт AI-модерации тоже прогоните, на копии app_5.py: модерацию ученики делают дома, по желанию, а промпт лежит в разделе «Эталонный код», этап «модерация». Опубликуйте app_5.py со своего аккаунта GitHub и Streamlit Cloud по шагам слайда 31: положите копию app_5.py под именем app.py и requirements.txt в отдельную папку и пройдите шаги. Так вы заранее увидите все кнопки и надписи — на слайде 31 они взяты из документации GitHub и Streamlit, на живом экране их не сверяли [R40], [R46]: например, как называется кнопка подтверждения при загрузке файлов на GitHub и примет ли Paste GitHub URL адрес страницы app.py [R43], — и получите запасную ссылку для демо слайда 36. Отдельно проверьте замену файла: документация GitHub не пишет, заменяет ли загрузка через сайт файл с тем же именем [R42], а на этом держатся советы «загрузите новую версию» в заметках слайдов 31, 34 и 37. На шаге 3 загрузите сначала app.py из копии app_4.py, потом тем же путём — app.py из копии app_5.py, откройте app.py на GitHub и найдите в нём ai_calls. Это приложение — с ключом школы в Secrets; после урока удалите его: share.streamlit.io → три точки рядом с приложением → Delete → введите строку подтверждения, которую покажет экран, → Delete [R44]. Накануне урока ещё раз запустите avatar.py со своего домашнего компьютера и откройте avatar_test.jpg: на нём должен быть кот-космонавт в очках, а не случайная картинка. Адрес Pollinations без ключа сервис называет «Classic» и держит для уже работающих программ, но в обсуждении на GitHub его называют устаревшим и предупреждают, что он может исчезнуть почти без предупреждения [R6]. Работает ли он из России, не проверено [R8]. Свой avatar_test.jpg сохраните: если на уроке сервис не ответит ни у кого, покажите эту картинку на своём экране, а аватарки у группы будут запасные. Для вас: в политике конфиденциальности Pollinations написано, что сервис — для пользователей от 16 лет [R5]. Обращаться к нему из кода учеников решил автор курса, зная об этом. 2) Соберите папку vibe-coding/lesson-22-demo, в ней папку classnet, а в classnet — app.py (копия app_4.py) и .env со своим ключом. В терминале, открытом в lesson-22-demo, запустите streamlit run classnet/app.py, зарегистрируйте anya и borya со своими учебными паролями, нарисуйте обоим аватарки — между картинками не меньше минуты, — опубликуйте по посту: сначала anya, потом borya. Во вкладке borya поставьте ❤️ под постом anya, во вкладке anya напишите комментарий под постом borya. Пост borya от anya не лайкайте: этот лайк вы поставите на демо слайда 13. Это демо слайда 13, запасное демо слайда 36 и показ правки 4, если группа отстанет. Приложение после демо не останавливайте. 3) Соберите файл lesson22-dz.txt. По ходу урока вы копируете из него промпты в чат группы, а на слайде 37 пришлёте его целиком — для дома. В нём по порядку: текст ДЗ со слайда 37 — текст, три карточки и красная рамка; сразу за ним — пункт «Если модерация не пускает ни одного поста» (текст — в заметке слайда 37); все промпты урока — разминка, каркас, правки 1–5, у каждого подпись с названием этапа, например «Правка 2 · лайки»; сразу за правкой 5 — шаги публикации: весь текст файла publikaciya.txt (пункт 4), вместе с блоком «Первый раз?» и проверкой «Перед публикацией» в начале, пятью строками requirements.txt и двумя пунктами в конце; потом — промпт «Дополнительно · AI-модерация» с подписью «по желанию, после правки 5 или 4»; фраза для запасной копии; последним — пункт «Если вы подключились позже» (состав ниже). Номеров слайдов в файле не пишите: дома ученик слайдов не видит. 4) Сохраните каждый промпт ещё и отдельным файлом .txt с названием этапа в имени, например pravka-1.txt. Шаги публикации — отдельным файлом publikaciya.txt. Первым в нём — блок «Первый раз?», за ним — проверка «Перед публикацией»: тексты обоих, на «вы», — в заметке слайда 31. Дальше шесть шагов слайда 31 по порядку, под первым — пять строк requirements.txt, каждая на своей строке (streamlit, requests, bcrypt, openai, python-dotenv), под третьим — красная рамка слайда 31 и проверка «на странице репозитория — README.md, app.py и requirements.txt; увидели там .env — сразу сообщите преподавателю», под пятым — строка для Secrets с подписью «вместо слова ключ — ключ из .env, между кавычками». В конце файла — два пункта из заметки слайда 31, на «вы»: «Новая версия app.py» — как загрузить её, дописать новый пакет в requirements.txt и проверить на GitHub, что код новый, — и «Когда удалить приложение» — после задания 1 ДЗ и сразу, если в соцсети чужой неподходящий пост, а его автор не удаляет, с путём удаления. Промпты разминки и правки 1 на слайдах разбиты на две части — слайды 7–8 и 21–22, — чтобы их было видно на демонстрации экрана. Каждый из них всё равно один промпт: в файл .txt, в lesson22-dz.txt и в чат группы копируйте обе части подряд, вторую — с новой строки сразу под первой, и вторую часть отдельным сообщением не отправляйте. Промпт разминки начинается словами «Ты — опытный Python-разработчик», правки 1 — словами «Добавь аватарки». Промпты урока длинные — почти все длиннее 1000 знаков. В пробной встрече отправьте текстом самый длинный — правку 1 — и проверьте, что он пришёл в чат группы целиком. Пришёл — промпты можно присылать текстом; обрезан или не успели проверить — присылайте все промпты файлами. Каждый раз, когда отправляете промпт текстом, проверьте конец сообщения: у разминки — «Прокомментируй код для новичка. Ответь одним блоком кода.», у каркаса — «Вот мой app.py урока 21:», у правок — «Остальной код не меняй. Верни весь файл.». Конец другой — напишите группе, что сообщение обрезано и копировать его нельзя, и пришлите файл. 5) Проверьте, что чат группы принимает файлы: через него идут копии этапов, app_21.py, файлы промптов, publikaciya.txt и lesson22-dz.txt. Если не принимает, заранее положите эти файлы в своё облачное хранилище и там, где сценарий велит прислать файл, присылайте ссылку на нужный файл. Это запасной путь, основной — сам файл в чате. Каждую ссылку заранее откройте в окне браузера, где вы не вошли в свою учётную запись: файл должен скачиваться. Файлы присылайте, когда группа уже подключилась, и повторяйте тем, кто вошёл позже: на части платформ опоздавшие не видят сообщений, отправленных до их входа. 6) Разрешите участникам демонстрацию экрана: на ней держатся помощь с ошибками (слайды 10, 20 и 34) и демо слайда 36. Автора демо наметьте, пока группа делает правку 3: того, у кого уже работают правки 1 и 2. Попросите его один раз включить и выключить демонстрацию окна браузера: на macOS первая демонстрация может потребовать системного разрешения на запись экрана. На время этой проверки остановите свою демонстрацию, а потом снова покажите слайды. 7) Накануне напомните группе через обычный канал связи школы с учениками: на уроке понадобятся папка lesson-21 с notes/app.py и notes/.env — из неё ничего не удалять, — а для публикации вход в аккаунты GitHub и Streamlit Cloud с урока 10: пусть проверят, что помнят пароли. У кого аккаунтов нет, пусть заведёт их до урока: приложите к напоминанию текст блока «Первый раз?» из заметки слайда 31. Для регистрации нужна своя почта, в которую ученик может зайти: туда придёт письмо от GitHub. Не успели завести — не страшно: публикация на уроке только для успевающих, остальные опубликуют дома по тому же блоку. Своей почты нет — ученик не публикует, а задание 1 ДЗ делает на своём компьютере: семья регистрируется в его соцсети, как на уроке. Ставить ничего не нужно: Streamlit, bcrypt, openai, python-dotenv и requests стоят с прошлых уроков. Картинки Pollinations рисует бесплатно и без ключа [R1], ключ школы на них не тратится. Со школьного ключа идут обращения к DeepSeek: разминка — 1 запрос, «🎨 Нарисовать» — 1 запрос, только если картинка не получилась и сработал запасной путь. В опубликованной соцсети запасной путь — обычное дело [R37], а нажимать может любой, у кого есть ссылка [R39], поэтому правка 5 ставит общий лимит — 100 обращений к AI в день на одну соцсеть. AI-модерация (дома, по желанию) — ещё по одному запросу на пост и комментарий. По оценке прошлых уроков это центы на всю группу. Опоздавшим повторите промпт текущего этапа. Если опоздавший пропустил прошлые этапы, одного промпта ему мало: правка 1 берёт из avatar.py функцию рисования, списки и запасной путь, а каждая правка дописывает файл прошлого этапа. Пришлите ему lesson22-dz.txt, avatar.py из пункта 1, копию app.py прошлого этапа (к каркасу вместо неё — app_21.py, если своего app.py урока 21 нет) и промпт этапа, который сейчас делает группа, и попросите сделать всё по последнему пункту файла. В этом пункте каждую команду терминала ставьте отдельной строкой, а пояснение к ней — строкой выше, и первой строкой пункта напишите: «В терминал копируйте только строку с командой, без пояснений». Дальше по шагам, на «вы»: открыть в VS Code папку lesson-22 в vibe-coding, нет её — создать; создать в ней папку classnet; скопировать в classnet через проводник Windows или Finder присланный avatar.py и файл .env из lesson-21/notes клавишами Ctrl+C и Ctrl+V, на Mac — Cmd+C и Cmd+V, мышью не перетаскивать; если на Mac .env в Finder не виден — выполнить в терминале VS Code, открытом в lesson-22, cp ../lesson-21/notes/.env classnet/ (команда копирует .env, а в lesson-21 он остаётся); если терминал ответил ошибкой, ничего не скопировано — выполнить cp ../lesson-20/.env classnet/; группа на каркасе — скопировать в classnet app.py из lesson-21/notes, а у кого его нет — присланный app_21.py и переименовать его в app.py; в новом чате DeepSeek отправить «Вот мой avatar.py:» и под этим весь код avatar.py; группа на каркасе — следующим сообщением отправить промпт каркаса и под ним весь код app.py; группа на правках — заменить код app.py присланной копией (впишите сюда шаги замены из начала этой заметки — до сохранения файла включительно), следующим сообщением отправить фразу для запасной копии, под ней весь код копии, а под ним — присланный промпт; код из ответа вставить вместо всего кода classnet/app.py и сохранить; если в каком-то терминале VS Code уже работает streamlit run, остановить его там клавишами Ctrl+C (на Mac тоже Ctrl+C); выполнить в терминале VS Code, открытом в lesson-22, streamlit run classnet/app.py. Так же присылайте всё, что ученик вводит дословно: команду запуска разминки со слайда 9 и команду запуска приложения со слайда 16. Все пароли урока — учебные. На демо и при помощи по демонстрации экрана пароли вслух не называют и в чат группы не пишут — ни ученики, ни вы.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">План занятия</div>
+    <h2>Как пройдут <span class="acc">60 минут</span></h2>
+  </div>
+  <div class="agenda" style="margin-top:14px">
+    <div class="agenda-row"><span class="t">0–4</span><div><div class="tt">Разбор ДЗ</div><div class="dd">Профиль и общая лента урока 21 — почти соцсеть.</div></div></div>
+    <div class="agenda-row"><span class="t">4–8</span><div><div class="tt">Карта сборки</div><div class="dd">Детали модуля, пять таблиц и нейросеть-художник.</div></div></div>
+    <div class="agenda-row"><span class="t">8–14</span><div><div class="tt">Разминка avatar.py</div><div class="dd">Pollinations рисует картинку, DeepSeek подбирает запасную.</div></div></div>
+    <div class="agenda-row"><span class="t">14–25</span><div><div class="tt">Каркас classnet/app.py</div><div class="dd">Из «Моих заметок» — общая лента постов.</div></div></div>
+    <div class="agenda-row"><span class="t">25–49</span><div><div class="tt">Правки через диалог</div><div class="dd">Обязательно: аватарки → лайки → комментарии. Дальше подписки, а кто опережает — сначала публикация.</div></div></div>
+    <div class="agenda-row"><span class="t">49–53</span><div><div class="tt">Вопросы и отладка</div><div class="dd">Квизы, типичные ошибки и привычки.</div></div></div>
+    <div class="agenda-row"><span class="t">53–60</span><div><div class="tt">Демо и ДЗ</div><div class="dd">Одноклассники заходят в соцсеть по ссылке — или диктуют автору.</div></div></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="На весь блок 4 минуты. Скриншоты и файлы показывайте группе только с согласия автора. Заметки для семьи — коротко: кто сколько аккаунтов завёл и что ask.py показал в users. Правильный ответ — хеши, паролей там нет. Профиль: спросите, какой любимый эмодзи выбрали, пусть напишут его в чат группы. Мостик: сегодня аватарку по вашему описанию нарисует нейросеть, а эмодзи пригодится как запасной вариант. Общая лента — главная. Спросите, как программа узнала логин автора заметки: в строке заметки лежит только номер автора. Кто-то скажет «DeepSeek соединил две таблицы одним запросом» — отлично, это JOIN, через 10 минут разберём его на слайде 11. Подведите итог: публичная заметка с логином автора — это уже пост, а лента — почти соцсеть. Чего не хватает? Пусть ответят в чат группы. Ожидаемые ответы: лайков, комментариев, подписок, аватарок. Сегодня сделаем всё это. Заодно попросите ответить «+» в чат группы тех, у кого есть рабочий notes/app.py урока 21 после правки 3 и файл .env в папке notes. Кому нечего ответить — не страшно: на слайде 14 вы пришлёте копию app_21.py, а без .env соцсеть тоже заработает: картинки рисуются без ключа, не будет только запасной аватарки от DeepSeek.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор ДЗ урока 21</div>
+    <h2>Публичные заметки — <span class="acc">это уже посты</span></h2>
+  </div>
+  <p>Открываем 2–3 работы: заметки для семьи, профиль и общую ленту.</p>
+  <div class="grid-3" style="margin-top:20px">
+    <div class="info-card"><h3>Заметки для семьи</h3>Сколько аккаунтов завели дома? Что <span class="code-chip">ask.py</span> показал в <span class="code-chip">users</span> — пароли или хеши?</div>
+    <div class="info-card"><h3>Мой профиль</h3>«О себе» и любимый эмодзи в <span class="code-chip">users</span>. Как попросили DeepSeek добавить столбцы, чтобы старые аккаунты остались?</div>
+    <div class="info-card"><h3>Общая лента</h3>Заметки с галочкой «Показать всем» и логин автора рядом. Как программа узнала логин автора?</div>
+  </div>
+  <div class="ek-note" style="margin-top:20px">Публичные заметки — это уже посты, а профиль с эмодзи — место для аватарки. Не хватает лайков, комментариев, подписок и лица у каждого. Сегодня соберём соцсеть класса.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К1. На слайды 4–6 — 4 минуты. Пройдите по строкам сверху вниз и для каждой спросите группу, где она уже это делала. Урок 21 — целиком скелет: регистрация с правилами, вход через checkpw, сессия и user_id из неё. Сегодня ваш notes/app.py станет основой соцсети, и вход в ней будет тот же. Урок 17 — таблицы, знак вопроса вместо f-строк, база рядом со скриптом и AI, который заполняет поля через JSON mode. Сегодня AI заполнит поля запасной аватарки. Урок 18 — главная привычка: модель только предлагает, а решает программа. Там программа проверяла SQL от модели, здесь проверит эмодзи и цвет. Урок 19 — формы, кнопки и перезапуск страницы. Урок 20 — правила данных и «удалять может только автор». Урок 16 — предохранитель: не больше 10 нажатий «Нарисовать» на вкладку. Нового два. Первое — связи: лайк, комментарий и подписка не числа внутри поста, а отдельные строки, которые ссылаются на людей и посты. Это следующий слайд. Второе — нейросеть, которая рисует. Но попросим мы её знакомым способом: в уроке 8 программа спрашивала погоду через requests.get с параметрами, а сегодня так же попросит картинку. Это слайд 6. А урок 10 пригодится в конце: кто успеет, выложит соцсеть в интернет так же, как тогда чат, — через GitHub и Streamlit Cloud, с ключом в Secrets.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Идея урока</div>
+    <h2>Соцсеть класса — <span class="acc">из деталей модуля</span></h2>
+  </div>
+  <div class="kv" style="margin-top:18px">
+    <div class="kv-row"><div class="k" style="text-transform:none">Урок 21</div><div class="v">Регистрация, вход, bcrypt-хеш и <span class="code-chip">user_id</span> из сессии — скелет соцсети</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none">Урок 17</div><div class="v">Таблицы, <span class="code-chip">?</span> в SQL, база рядом со скриптом, AI заполняет поля через JSON mode</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none">Урок 18</div><div class="v">Модель предлагает — программа решает: запасная аватарка только из наших списков</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none">Урок 19</div><div class="v">Формы, кнопки и <span class="code-chip">st.rerun()</span>: лайк, комментарий и подписка — по кнопке</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none">Урок 20</div><div class="v">Правила данных: пост не пустой и до 280 символов; удалять может только автор</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none">Урок 16</div><div class="v">Предохранитель <span class="code-chip">can_spend()</span> бережёт ключ школы</div></div>
+  </div>
+  <div class="ek-note" style="margin-top:18px">Нового сегодня два: связи между таблицами и нейросеть-художник. Картинку попросим по адресу через <span class="code-chip">requests</span> — как погоду в уроке 8.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К2. users — знакомая таблица урока 21, только с тремя новыми столбцами для аватарки: имя файла картинки и запасные эмодзи с цветом. Саму картинку в базу не кладём: она лежит файлом в папке, а в базе — только её имя. posts — бывшие заметки: номер автора, текст и время. Дальше — новое. Лайк — это строка из двух номеров: кто лайкнул и что лайкнул. UNIQUE на пару значит: каждая пара «человек — пост» может встретиться в таблице только один раз. Второй лайк того же человека тому же посту база не пустит. Комментарий — строка с номером поста, номером автора, текстом и временем. Подписка — снова пара номеров: кто подписался и на кого. У неё два правила: UNIQUE — нельзя подписаться дважды, и CHECK — условие, которое база проверяет при каждой записи: номер подписчика не равен номеру того, на кого он подписывается. На себя не подписаться. Обратите внимание на заметку внизу: число лайков нигде не хранится, его каждый раз считает запрос. Если бы в посте был столбец «лайков: 5», его можно было бы увеличивать сколько угодно раз. А строка в likes помнит, кто лайкнул. Таблицы появятся по очереди: users и posts — в каркасе, likes — в правке 2, comments — в правке 3, follows — в правке 4. Новая таблица в уже созданной базе появится сама, а новый столбец в старой таблице — нет, помните урок 17. Поэтому столбцы аватарки заложим в users сразу, в каркасе. И ещё одно правило таблиц сегодня: удалили пост — база сама удалит его лайки и комментарии. Это ON DELETE CASCADE, и работает он, потому что внешние ключи включены в connect с урока 21.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Что строим</div>
+    <h2>Пять таблиц <span class="acc">и связи</span> между ними</h2>
+  </div>
+  <div class="kv" style="margin-top:18px">
+    <div class="kv-row"><div class="k" style="text-transform:none"><span class="code-chip">users</span></div><div class="v">Кто: логин, хеш пароля, файл аватарки, запасные эмодзи и цвет</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none"><span class="code-chip">posts</span></div><div class="v">Что написали: <span class="code-chip">user_id</span> автора, текст до 280 символов, время</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none"><span class="code-chip">likes</span></div><div class="v">Кто что лайкнул: пара <span class="code-chip">user_id</span> + <span class="code-chip">post_id</span>, <span class="code-chip">UNIQUE</span> — второй раз нельзя</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none"><span class="code-chip">comments</span></div><div class="v">Ответы под постом: <span class="code-chip">post_id</span>, <span class="code-chip">user_id</span>, текст, время</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none"><span class="code-chip">follows</span></div><div class="v">Кто на кого подписан: пара <span class="code-chip">follower_id</span> + <span class="code-chip">followed_id</span>, <span class="code-chip">UNIQUE</span> и <span class="code-chip">CHECK</span> — на себя нельзя</div></div>
+  </div>
+  <div class="ek-note" style="margin-top:18px">Число лайков в посте не хранится: программа считает строки в <span class="code-chip">likes</span>. Каждая строка помнит, кто лайкнул, — поэтому лайки не накрутить.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К3. Как это устроено. Описание — обычные слова — программа вставляет в адрес сервиса и отправляет запрос через requests, как погоду в уроке 8. В ответ приходит не JSON, а сама картинка — файл JPEG. Ключ не нужен: у Pollinations есть бесплатный адрес без ключа и регистрации. Описание программа оборачивает в безопасный шаблон: cartoon avatar, no text, no real people — мультяшная аватарка, без текста, без реальных людей. Шаблон по-английски, и описание тоже пишем по-английски: по русскому описанию сервис рисует случайную картинку — например, машину в лесу вместо кота-космонавта, а по тому же описанию на английском — кота в скафандре и очках. Это не из правил сервиса — о языке там ничего не сказано, — а из проверок при подготовке урока. Хватит 3–6 простых слов: cat astronaut with glasses — кот-космонавт в очках. Плюс параметр safe=true — просьба фильтровать строже. Что именно сервис отсеивает, он не описывает, поэтому главный фильтр — вы сами: ник вместо имени, никаких реальных людей. Ещё одна причина: описание записывается внутрь файла картинки, в её служебные данные. Картинку программа кладёт в папку avatars, а в базу пишет её имя: лента берёт картинку с диска и сервис больше не спрашивает. Два ограничения бесплатного адреса. Первое — одна картинка за раз и не чаще одной в 45 секунд с одного интернет-адреса (IP). Сервис считает по интернет-адресу, а не по вкладкам, и сверх лимита отвечает ошибкой 402. Второе — в правом нижнем углу каждой бесплатной картинки маленькая подпись pollinations.ai; так и задумано. Сервис может и не ответить: нет сети, долго рисует, лимит. К тому же адрес старый: сервис держит его для уже работающих программ, но гарантий, что он проработает долго, нет. На этот случай — запасной путь. DeepSeek со школьным ключом выбирает один эмодзи из 16 и один цвет из 8 — только из наших списков, как метки в уроке 14, а программа проверяет выбор и сама рисует кружок. Как нейросети рисуют картинки изнутри — тема урока 24.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">AI-аватарка</div>
+    <h2>Аватарку <span class="acc">рисует нейросеть</span> по описанию</h2>
+  </div>
+  <p><span class="hl">Pollinations</span> — нейросеть-художник: описание в адресе — картинка в ответ. Ключ и регистрация не нужны.</p>
+  <ol class="steps steps--tight" style="margin-top:16px">
+    <li><div>Вы описываете аватарку по-английски: Pollinations не понимает русский. До 100 символов, без имён и реальных людей</div></li>
+    <li><div>Программа добавляет безопасный шаблон, тоже по-английски: «cartoon avatar, no text, no real people: …»</div></li>
+    <li><div>Pollinations рисует картинку, программа кладёт её в папку <span class="code-chip">avatars</span> — лента сервис больше не спрашивает</div></li>
+    <li><div>Не получилось — запасной путь: DeepSeek выбирает эмодзи и цвет из наших списков, программа рисует кружок</div></li>
+  </ol>
+  <div class="ek-note" style="margin-top:16px">С одного интернет-адреса — одна картинка за раз и не чаще раза в 45 секунд. В углу — подпись <span class="code-chip">pollinations.ai</span>: так сервис подписывает бесплатные картинки.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите промпт в чат группы целиком — обе части, со слайдов 7 и 8, одним сообщением или файлом, как решили в пробной встрече (пункт 4 подготовки). На слайдах он разбит на две части только для того, чтобы его было видно на демонстрации экрана. Ученики копируют его из чата группы целиком в новый чат DeepSeek и отправляют одним сообщением. Скажите вслух: этот чат DeepSeek — на весь урок. Каркас и все правки пойдут сюда же, а правка 1 возьмёт из этого чата функцию рисования, списки эмодзи и цветов и запасной путь. Промпт нарочно без базы и без Streamlit: если что-то не запустится, причина будет в сети, ключе или установке, а не в большом коде. Самое ненадёжное звено урока — внешний сервис, поэтому проверяем его первым. В первой части — подготовка. Ключ DeepSeek программа берёт из .env рядом с avatar.py, а адрес Pollinations лежит в DRAW_URL, без ключа. Списки фиксированные: 16 эмодзи и 8 цветов, и модель выбирает только из них, как метки в уроке 14. AVATAR_PROMPT — правила для DeepSeek: ровно один эмодзи и один цвет из списков, а на грубое описание или описание про реальных людей — 🤖 и синий. Ответ придёт в JSON mode — строго в формате JSON; для этого в тексте для модели есть слово json и пример ответа — так требует DeepSeek. Пока ученики вставляют промпт, а DeepSeek печатает файл, переходите к слайду 8: там вторая часть промпта — главное в разминке.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Промпт #1 · часть 1/2 · новый чат — на весь урок</div>
+    <h2><span class="code-chip">avatar.py</span>: <span class="acc">картинка по описанию</span></h2>
+  </div>
+  <p style="font-size:18px">Маленький опыт без базы и без Streamlit: до большого файла проверим, рисует ли у вас Pollinations и работает ли запасной путь. На слайдах промпт в двух частях, а в чате группы он целиком: отправьте его одним сообщением.</p>
+  <div class="prompt-card" style="margin-top:10px">
+    <span class="pc-tag">→ Новый чат DeepSeek</span>
+    <div class="pc-text" style="font-size:16px;line-height:1.4">Ты — опытный Python-разработчик и наставник школьника. Напиши avatar.py — опыт для школьной соцсети: Pollinations рисует аватарку по описанию, а DeepSeek подбирает запасную — эмодзи и цвет.
+- Импорты: import json; import os; from pathlib import Path; from urllib.parse import quote; import requests; from dotenv import load_dotenv; from openai import OpenAI. Дальше: HERE = Path(__file__).resolve().parent; load_dotenv(HERE / ".env"); KEY = os.getenv("DEEPSEEK_KEY"); DRAW_URL = "https://image.pollinations.ai/prompt/"
+- EMOJIS = ["🐱", "🐶", "🦊", "🐼", "🐸", "🦉", "🐙", "🦄", "🐲", "🤖", "👾", "🚀", "🏀", "🎸", "🎨", "📚"]
+- COLORS — словарь «название цвета: код»: "красный": "#E53935", "оранжевый": "#FB8C00", "лимонный": "#FDD835", "изумрудный": "#43A047", "голубой": "#4FC3F7", "синий": "#3949AB", "фиолетовый": "#8E24AA", "розовый": "#F06292"
+- AVATAR_PROMPT — склей из кусков: "Ты подбираешь аватарку для школьной соцсети по короткому описанию. Выбери ровно один эмодзи из списка: " + " ".join(EMOJIS) + ". Выбери ровно один цвет фона из списка: " + ", ".join(COLORS) + ". Если описание грубое или про реальных людей, выбери 🤖 и синий. Ответь только json, например: {"emoji": "🦉", "color": "синий", "why": "Сова любит ночь и книги, а синий — как ночное небо"}. В why — одно короткое предложение по-русски."</div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Это вторая часть того же промпта: отдельно в чат группы её не присылайте. Пока DeepSeek печатает файл, разберите её по строкам — это главное в разминке. draw_avatar. Первая строка — безопасный шаблон: что бы ни написал человек, сервис получит просьбу о мультяшной аватарке без текста и реальных людей. Шаблон и описание — по-английски: по русскому описанию Pollinations рисует случайную картинку, а не то, что описано, — так было во всех проверках при подготовке урока, и английский шаблон этого не исправляет. Поэтому в промпте и написано «не переводи». Описание становится частью адреса. quote с safe, равным пустой строке, кодирует в описании всё, что может сломать адрес, — пробелы, слеш, вопросительный знак, решётку. Размер 384 на 384, seed — номер варианта картинки — и safe — фильтр построже — идут в словарь params, requests сам допишет их к адресу, как в уроке 8. Тот же seed и то же описание дают ту же картинку — значит, кот у всей группы, скорее всего, выйдет один и тот же. Ключа в адресе нет: Pollinations прямо пишет, что этому адресу ключ не нужен и класть его в адрес нельзя. timeout=60 — сколько ждать ответа; без него программа может ждать вечно. raise_for_status: если сервис ответил кодом ошибки — например, 402, когда картинки просят слишком часто, — этот метод превращает ответ в исключение. Один except ловит всё сразу: обрыв сети, таймаут и код ошибки. RequestException — общий предок этих ошибок. Дальше проверка заголовка content-type: пришла ли картинка, а не страница или JSON с ошибкой. И только потом write_bytes: ответ — это байты, а не текст, их и пишем в файл. Функция не падает и не решает за других: она возвращает True или False, а что делать дальше, решает тот, кто её вызвал. В разминке это строки внизу файла, в правке 1 — кнопка «Нарисовать». Причину ошибки функция печатает в терминал, только когда сработал except; пришла не картинка — просто возвращает False. pick_avatar — запасной путь, как в уроках 14 и 18. Изредка JSON mode присылает пустой ответ: тогда программа вернёт None, а не упадёт. Модель может прислать эмодзи не из списка или цвет «чёрный» — программа такое не берёт и тоже возвращает None. Размышления выключены, как на уроках 13–21: так быстрее и дешевле. Внизу файла — сам опыт: картинка avatar_test.jpg по описанию cat astronaut with glasses, потом запасная аватарка. Один запуск — одна картинка от Pollinations и один запрос к DeepSeek со школьного ключа. Файл готов — слайд 9, запуск.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Промпт #1 · часть 2/2 · то же сообщение</div>
+    <h2>Запрос к Pollinations <span class="acc">и запасной путь</span></h2>
+  </div>
+  <div class="prompt-card" style="margin-top:8px">
+    <span class="pc-tag">Продолжение · то же сообщение</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3">- draw_avatar(about, seed, path): prompt = "cartoon avatar, no text, no real people: " + about — шаблон и описание по-английски, не переводи. В try: r = requests.get(DRAW_URL + quote(prompt, safe=""), params={"width": 384, "height": 384, "seed": seed, "safe": "true"}, timeout=60), потом r.raise_for_status(). except requests.exceptions.RequestException as e — print("Картинка не получилась:", e) и верни False. После try: r.headers.get("content-type", "") не начинается с "image/" — верни False. Иначе Path(path).write_bytes(r.content) и верни True. Ключ в адрес не добавляй: Pollinations он не нужен
+- pick_avatar(about): client = OpenAI(api_key=KEY, base_url="https://api.deepseek.com"); client.chat.completions.create (не client.responses), model="deepseek-flash", messages: system — AVATAR_PROMPT, user — about; response_format={"type": "json_object"}, max_tokens=200, extra_body={"thinking": {"type": "disabled"}}. text = response.choices[0].message.content or "". Пустой text.strip() — верни None. data = json.loads(text); emoji, color = data.get("emoji"), data.get("color"). emoji нет в EMOJIS или color нет в COLORS — верни None, иначе верни emoji, color, data.get("why", "")
+- Внизу: about = "cat astronaut with glasses"; print(f"Рисую «{about}» — это может занять до минуты…"). Если draw_avatar(about, 1, HERE / "avatar_test.jpg") — print("🎨 Картинка готова: classnet/avatar_test.jpg"), иначе print("Картинки нет — в соцсети будет запасная аватарка"). Потом: нет KEY — print("Нет ключа DEEPSEEK_KEY: положите .env рядом с avatar.py"); иначе result = pick_avatar(about); None — print("Запасная аватарка: ответ не по правилам"); иначе emoji, color, why = result, print(f"Запасная аватарка от DeepSeek: {emoji} · фон: {color}") и print(f"   🤖 {why}")
+Прокомментируй код для новичка. Ответь одним блоком кода.</div>
+  </div>
+  <div class="ek-note" style="margin-top:8px;font-size:14px">Ошибка, лимит или не картинка — <span class="code-chip">draw_avatar</span> вернёт <span class="code-chip">False</span>, и программа пойдёт запасным путём. <span class="code-chip">pick_avatar</span> — как метки урока 14: эмодзи и цвет не из наших списков программа не берёт.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите в чат группы команду python classnet/avatar.py. Копируем .env через проводник Windows или Finder, как на прошлых уроках: откройте vibe-coding, в lesson-21 — папку notes, выделите .env, скопируйте, откройте lesson-22, потом classnet и вставьте. Не перетаскивайте мышью — так легко перенести файл вместо копии. Если в lesson-21/notes .env нет — возьмите его из lesson-20. Если на macOS .env в Finder не виден, пришлите в чат группы команду cp ../lesson-21/notes/.env classnet/: ученик выполняет её в терминале VS Code, открытом в lesson-22. Команда копирует .env в classnet, а в lesson-21 он остаётся. Терминал ответил ошибкой — по этому пути .env нет и ничего не скопировано: тогда cp ../lesson-20/.env classnet/. Сам .env не открываем. Запускаем из папки lesson-22: терминал VS Code сам откроется в ней, если открыта эта папка. Сколько сервис рисует одну картинку, заранее неизвестно: программа ждёт не дольше минуты. Дождитесь вывода у каждого и попросите написать в чат группы одно слово: «картинка», если кот открылся, или «запасная», если картинки нет. Саму картинку в чат не присылаем: внутри файла записано описание. Кот может выйти не совсем таким, как в описании, — нейросеть рисует по-своему. Но у всей группы он, скорее всего, один и тот же: то же описание и тот же seed — та же картинка. Можно спросить в чате группы, какого цвета у кота скафандр, и убедиться. Открылся не кот, а что-то совсем другое — например, машина, — это слайд 10. В правом нижнем углу — подпись pollinations.ai: это бесплатная картинка, подпись сервиса. Не запускайте avatar.py второй раз сразу: с одного интернет-адреса — одна картинка в 45 секунд, иначе сервис может ответить 402. «Картинки нет» — не поломка, а запасной путь: строкой выше программа печатает причину. Если такой строки нет — вместо картинки пришла, например, страница с ошибкой. Сколько учеников написали «запасная», запомните: если почти все, то сервис не отвечает у группы, и в правке 1 у всех будут запасные аватарки — покажите свой avatar_test.jpg на экране (пункт 1 подготовки). Терминал на слайде — набросок. Если вместо эмодзи в терминале квадратики или знаки вопроса — это шрифт терминала, а не ошибка программы: дальше эмодзи будут в браузере. Строка «Запасная аватарка: ответ не по правилам» — тоже не поломка: модель взяла эмодзи или цвет не из списка, и программа его не взяла. Если не запустилось — слайд 10.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Запуск и проверка</div>
+    <h2>Одно описание — <span class="acc">картинка и запасная</span></h2>
+  </div>
+  <div class="grid-2" style="margin-top:20px">
+    <ol class="steps steps--tight">
+      <li><div>В <span class="code-chip">vibe-coding</span> создайте папку <span class="code-chip">lesson-22</span>, в ней — папку <span class="code-chip">classnet</span>. Откройте <span class="code-chip">lesson-22</span> в VS Code</div></li>
+      <li><div>Через проводник Windows или Finder скопируйте <span class="code-chip">.env</span> из <span class="code-chip">lesson-21/notes</span> в <span class="code-chip">lesson-22/classnet</span>: <span class="code-chip">Ctrl+C</span>, <span class="code-chip">Ctrl+V</span> (на Mac — <span class="code-chip">Cmd</span>)</div></li>
+      <li><div>Создайте <span class="code-chip">classnet/avatar.py</span>, вставьте код из ответа и сохраните</div></li>
+      <li><div>В терминале, в папке <span class="code-chip">lesson-22</span>: <span class="code-chip">python classnet/avatar.py</span> — и ждите до минуты</div></li>
+      <li><div>Щёлкните <span class="code-chip">avatar_test.jpg</span> в проводнике VS Code — откроется картинка</div></li>
+    </ol>
+    <div class="term">
+      <div class="term-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">ТЕРМИНАЛ</span></div>
+      <div class="term-body" style="font-size:17px;line-height:1.5"><span class="usr">$ python classnet/avatar.py</span>
+Рисую «cat astronaut with glasses» — это может занять до минуты…
+🎨 Картинка готова: classnet/avatar_test.jpg
+Запасная аватарка от DeepSeek: 🐱 · фон: фиолетовый
+   🤖 …</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Почините у всех, у кого сможете: картинки понадобятся в правке 1, а ключ — запасному пути. Ошибку ученик присылает текстом в чат группы или показывает экран. Сам .env на демонстрации не открываем: ключ — пароль от счёта школы. Две похожие ошибки с числом 402 — разные. Если строка начинается с «Картинка не получилась», это Pollinations: картинки просят чаще, чем раз в 45 секунд с одного интернет-адреса. Программа не падает, а честно пишет причину и идёт дальше. Если 402 пришёл уже на первом запуске или снова пришёл после минуты ожидания, спросите, не включён ли у ученика VPN. Сервис считает лимит по интернет-адресу, а с VPN это адрес VPN-сервера, и через него, возможно, рисуют и другие люди. Как лимит ведёт себя с VPN, сервис не пишет. Это не ошибка ученика, и по кругу его не гоняйте: в соцсети будет запасная аватарка. Выключать VPN не советуйте — это настройки домашней сети. Если программа упала с длинным текстом ошибки, где есть 401 или 402, — это DeepSeek: 401 — ключ не подошёл, 402 — на счёте школы закончились деньги. На уроке это не чинится: запасного AI у ученика не будет, но картинки рисуются без ключа, и соцсеть работает целиком. Запишите себе, у кого так, и после урока сообщите школе. Другая причина в строке «Картинка не получилась»: нет сети, сервис не успел за минуту или адрес перестал отвечать. Если в строке 503 — сервис занят: в таком ответе он сам пишет, что сейчас на пределе, и просит повторить через 10 секунд. Подождите минуту, а не 10 секунд: идёт ли такой ответ в счёт лимита «раз в 45 секунд», сервис не пишет. Потом запустите ещё раз; не вышло — в соцсети будет запасная аватарка. Это не ошибка ученика. Работает ли сервис из России, заранее не проверено, поэтому у кого-то может не отвечать совсем. Это не ошибка ученика: в соцсети сработает запасная аватарка. Картинка пришла, но на ней не кот, а что-то совсем другое, — посмотрите строку prompt в draw_avatar и строку about внизу файла: DeepSeek мог перевести шаблон или описание на русский, а по русскому описанию сервис рисует случайную картинку. Пусть ученик попросит в том же чате: «Верни шаблон в draw_avatar и описание about по-английски, как в промпте. Верни весь файл». Нет ключа: чаще всего .env лежит не в classnet, а рядом, в lesson-22, или Windows скрыла расширение, и файл на самом деле называется .env.txt. Python не находит файл: терминал открыт не в lesson-22 или код не сохранён (Ctrl+S). ModuleNotFoundError: requests и python-dotenv ставили ещё на уроке 8, openai — на уроках 11–16, но пакеты могли попасть в другой Python. python -m pip ставит пакет в тот же Python, что запускает команду python. Команду установки пришлите в чат группы. JSONDecodeError — ответ модели не удалось разобрать как JSON; редкий случай, повтор обычно помогает. Непонятную ошибку целиком копируем в тот же чат DeepSeek.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Типичные ситуации запуска</div>
+    <h2>Если <span class="code-chip">avatar.py</span> <span class="acc">не запустился</span></h2>
+  </div>
+  <div class="kv" style="margin-top:14px">
+    <div class="kv-row" style="grid-template-columns:330px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px">«Картинка не получилась: …» и в строке <span class="code-chip">402</span></div><div class="v" style="font-size:19px">Слишком часто: с одного интернет-адреса — одна картинка в 45 секунд. Подождите минуту и запустите снова.</div></div>
+    <div class="kv-row" style="grid-template-columns:330px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px">«Картинка не получилась: …» без <span class="code-chip">402</span>, например с <span class="code-chip">503</span></div><div class="v" style="font-size:19px">Сервис занят или не ответил: нет сети, долго рисовал, адрес не работает. Через минуту запустите ещё раз; не вышло — в соцсети будет запасная аватарка.</div></div>
+    <div class="kv-row" style="grid-template-columns:330px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px">«Нет ключа DEEPSEEK_KEY…»</div><div class="v" style="font-size:19px"><span class="code-chip">.env</span> не в <span class="code-chip">classnet</span> или называется иначе, например <span class="code-chip">.env.txt</span>. Скопируйте его из <span class="code-chip">lesson-21/notes</span> ещё раз.</div></div>
+    <div class="kv-row" style="grid-template-columns:330px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px"><span class="code-chip">ModuleNotFoundError</span> про <span class="code-chip">requests</span>, <span class="code-chip">dotenv</span> или <span class="code-chip">openai</span></div><div class="v" style="font-size:19px"><span class="code-chip">python -m pip install requests openai python-dotenv</span>, потом снова <span class="code-chip">python classnet/avatar.py</span>.</div></div>
+    <div class="kv-row" style="grid-template-columns:330px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px">Программа упала, в ошибке <span class="code-chip">401</span> или <span class="code-chip">402</span></div><div class="v" style="font-size:19px">Это DeepSeek: ключ не подошёл или на счёте школы нет денег. Скажите преподавателю. Картинки рисуются и без ключа.</div></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К2 — как собирается лента. Таблицы мы разделили: пост знает только номер автора. А показать в ленте нужно ник. Можно было бы для каждого поста отдельно спрашивать базу «кто это?», но SQL умеет сделать это одним запросом. JOIN — склейка двух таблиц по условию: берём строку поста и приклеиваем к ней ту строку users, у которой id равен user_id поста. Получается одна длинная строка: и текст поста, и ник автора. Имена столбцов пишем с таблицей через точку — posts.id, users.username: у обеих таблиц есть столбец id, и база должна знать, какой из них. ORDER BY posts.id DESC — новые сверху: у нового поста номер больше. LIMIT 30 — не больше 30 постов: страница не утонет. Если делали ДЗ «Общая лента», такой запрос у вас, скорее всего, уже есть: DeepSeek соединял заметки и пользователей. В каркасе этот запрос будет лежать в константе FEED_SQL, и каждая правка будет её дописывать: аватарка, число лайков, число комментариев.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Как собрать ленту</div>
+    <h2>Пост и его автор — <span class="acc">одним запросом</span></h2>
+  </div>
+  <p>В строке поста лежит только номер автора. <span class="code-chip">JOIN</span> приклеивает к ней строку из <span class="code-chip">users</span> с тем же номером — и у поста появляется ник.</p>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">SQL</span></div>
+    <div class="code-body" style="max-height:none;font-size:20px;line-height:1.5"><span class="kw">SELECT</span> posts.id, posts.text, posts.created, users.username
+<span class="kw">FROM</span> posts
+<span class="kw">JOIN</span> users <span class="kw">ON</span> users.id = posts.user_id
+<span class="kw">ORDER BY</span> posts.id <span class="kw">DESC</span>
+<span class="kw">LIMIT</span> 30</div>
+  </div>
+  <div class="ek-note" style="font-size:18px">Пост №7 с <span class="code-chip">user_id</span> 2 + строка <span class="code-chip">users</span> с <span class="code-chip">id</span> 2 (<span class="code-chip">borya</span>) → одна строка ленты: «borya: привет, это borya!». Новые сверху — <span class="code-chip">ORDER BY posts.id DESC</span>.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Прочитайте цель вслух. Обязательный минимум — каркас и правки 1–3: лента, аватарки, лайки и комментарии. Подписки — правка 4: делаем все вместе, если успеваем к 44-й минуте, иначе я покажу её на своём экране, а вы сделаете дома. Публикация — правка 5: кто опережает, выложит соцсеть в интернет со своего аккаунта, как на уроке 10, и одноклассники откроют её по ссылке. Кто закончит правку 3 раньше 44-й минуты, начнёт с публикации, а подписки сделает после неё или дома. Остальные опубликуют дома. Слева — что поймёте, справа — что сделаете руками.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Цель · что будет в конце</div>
+    <h2><span class="acc">Цель</span> урока</h2>
+  </div>
+  <div class="ek-note">К 44-й минуте у каждого — <span class="code-chip">classnet/app.py</span>: вход из урока 21, общая лента постов, аватарки, лайки и комментарии. Успеете — подписки и публикация: соцсеть в интернете, одноклассники заходят по ссылке.</div>
+  <div class="grid-2">
+    <div class="info-card">
+      <h3>Узнаете</h3>
+      <ul class="clean">
+        <li>Как таблицы ссылаются друг на друга</li>
+        <li>Как <span class="code-chip">JOIN</span> собирает ленту одним запросом</li>
+        <li>Как <span class="code-chip">UNIQUE</span> не даёт лайкнуть дважды</li>
+        <li>Как заказать картинку у нейросети</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h3>Сделаете</h3>
+      <ul class="clean">
+        <li><span class="code-chip">avatar.py</span></li>
+        <li>Общую ленту постов</li>
+        <li>AI-аватарки, лайки, комментарии</li>
+        <li>Подписки и публикацию по ссылке</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Демо — не дольше 2 минут. Покажите версию после правки 4 из папки lesson-22-demo (подготовка, слайд 2): приложение уже запущено. Вкладка 1 — anya: нарисованная аватарка в сайдбаре, лента, у своего поста — 🗑. На слайде у anya для примера запасная аватарка-кружок, а у вас в демо, скорее всего, у обоих картинки. Нажмите 🤍 под постом borya — сердце стало красным, а число выросло до 1; нажмите ещё раз — лайк снялся. Откройте «💬 Комментарии» под постом borya: там комментарий anya из подготовки. В сайдбаре нажмите «➕ Подписаться» рядом с borya и переключите ленту на «Мои подписки» — там только посты borya. Потом нажмите «✅ Отписаться» и верните ленту на «Все»: подписку, возможно, придётся показать ещё раз вместе с правкой 4. Вкладка 2 — borya: та же лента, но 🗑 только у его постов. Пароли вводите сами и вслух не называйте, даже учебные. Если вы уже опубликовали свою копию (пункт 1 подготовки), скажите: в конце урока каждый сможет открыть такую соцсеть по ссылке на своём компьютере — ту, что опубликует кто-то из вас, или мою. Окно на слайде — набросок. После демо приложение не останавливайте: оно понадобится, если правку 4 или демо слайда 36 придётся показывать на своём экране.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Демо результата</div>
+    <h2>Что <span class="acc">соберём</span> сегодня</h2>
+  </div>
+  <div class="term">
+    <div class="term-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">БРАУЗЕР</span></div>
+    <div class="term-body" style="font-size:18px;line-height:1.45">🏫 Соцсеть класса                    http://localhost:8501
+Лента
+Показать   ◉ Все   ○ Мои подписки
+(<span style="display:inline-block;filter:brightness(0) invert(1);color:#fff;font-weight:700;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🖼</span>)  borya · 2026-12-07 15:42
+      кто идёт на олимпиаду по информатике?
+      [ 🤍 0 ]
+      ▸ 💬 Комментарии (1)
+(🐱)  anya · 2026-12-07 15:40
+      первый пост в соцсети класса!
+      [ 🤍 1 ]  [ <span style="display:inline-block;filter:brightness(0) invert(1);color:#fff;font-weight:700;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🗑</span> ]
+      ▸ 💬 Комментарии (0)</div>
+  </div>
+  <p style="font-size:19px">Слева, в сайдбаре: ваша аватарка, «Выйти», «Моя аватарка» с кнопкой «🎨 Нарисовать» и одноклассники с кнопкой «➕ Подписаться». В скобках — аватарки: (🖼) — картинка от нейросети, (🐱) — запасная, эмодзи на цветном кружке.</p>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите в чат группы файл app_21.py (пункт 1 подготовки) для тех, у кого нет рабочего app.py урока 21. Копируем, а не переносим: в lesson-21 всё остаётся как было. В classnet теперь лежат avatar.py, .env и app.py урока 21 — из него и вырастет соцсеть. notes.db не берём: у соцсети будет новая база classnet.db, она создастся сама при первом запуске. Значит, аккаунты урока 21 в соцсеть не переедут — заведём их заново, это минута. Код app.py ученик копирует целиком: он пойдёт в промпт каркаса, сразу под текстом промпта. Если у ученика в app.py есть правки 4 и 5 урока 21 или ДЗ — профиль, лента — ничего страшного: промпт велит DeepSeek всё лишнее убрать. Если правка 3 урока 21 у него не работала, честнее взять копию: каркас опирается на её проверку логина и пароля. Кто уже скопировал свой app.py, переименовать app_21.py не сможет — имя занято. Тогда пусть откроет app_21.py в VS Code и скопирует весь код из него: в промпт пойдёт он. Пароли сегодня — только учебные, ники — не настоящие имена.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Подготовка</div>
+    <h2>Из «Моих заметок» — <span class="acc">в соцсеть</span></h2>
+  </div>
+  <ol class="steps steps--tight">
+    <li><div>Правка 3 урока 21 работает — через проводник Windows или Finder скопируйте <span class="code-chip">app.py</span> из <span class="code-chip">lesson-21/notes</span> в <span class="code-chip">lesson-22/classnet</span>. <span class="code-chip">notes.db</span> не копируйте: у соцсети будет своя база</div></li>
+    <li><div>Нет <span class="code-chip">app.py</span> урока 21 или правка 3 в нём не работает — вместо этого возьмите <span class="code-chip">app_21.py</span> из чата группы, положите в <span class="code-chip">classnet</span> и переименуйте в <span class="code-chip">app.py</span></div></li>
+    <li><div>Откройте <span class="code-chip">classnet/app.py</span> в VS Code и скопируйте весь код: <span class="code-chip">Ctrl+A</span>, <span class="code-chip">Ctrl+C</span> (на Mac — <span class="code-chip">Cmd</span>)</div></li>
+    <li><div>Ставить ничего не нужно: Streamlit, bcrypt, openai, python-dotenv и requests уже стоят</div></li>
+  </ol>
+  <div class="ek-note ek-note--red">Пароли — только учебные. Ники — не настоящие имена и фамилии.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите промпт в чат группы — текстом или файлом, как решили в пробной встрече (пункт 4 подготовки). Ученик вставляет его в тот же чат DeepSeek, где разминка, и сразу под последней строкой «Вот мой app.py урока 21:» вставляет весь код своего app.py. Новый чат не нужен: в этом чате уже есть avatar.py, его возьмёт правка 1. Если ученик потерял чат, пусть откроет новый, отправит «Вот мой avatar.py:» и под этим весь код avatar.py, а следующим сообщением — этот промпт с кодом app.py. Что важно в каркасе. Вход и регистрация урока 21 остаются как есть — это и есть сборка из деталей. База новая, classnet.db. Три столбца аватарки — имя файла картинки и запасные эмодзи с цветом — закладываем в users сразу, хотя заполнит их только правка 1: новые столбцы в уже созданную таблицу сами не добавятся, вы это видели на уроке 17. Время поста берём в Python: datetime.now() — местное время компьютера. SQL-функция datetime с аргументом now дала бы время по UTC, и на часах в ленте вышло бы на несколько часов меньше. Пост — до 280 символов и не пустой: правила данных, как анкета урока 20. Лента — один запрос FEED_SQL с JOIN, новые сверху. Посты показываем через st.text: Markdown не испортит текст со звёздочками. Удалить можно только свой пост: кнопка видна только под ним, а в самом DELETE ещё и AND user_id = ? — второй замок, как в уроке 21. Если DeepSeek добавил passlib — попросите переписать на bcrypt напрямую.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Промпт #2 · в тот же чат</div>
+    <h2>Каркас: <span class="acc">общая лента</span> постов</h2>
+  </div>
+  <p style="font-size:17px;margin:0 0 -4px">Вставьте промпт, а сразу под ним — весь код <span class="code-chip">app.py</span> урока 21.</p>
+  <div class="prompt-card prompt-card--copy" style="margin-top:0;padding:14px 20px 6px">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:14px;line-height:1.17;font-variant-ligatures:none">Сделай из моего app.py урока 21 (он в конце сообщения) classnet/app.py — соцсеть класса на Streamlit. Пока только посты и общая лента.
+- Импорты — только эти: import re; import sqlite3; from contextlib import closing; from datetime import datetime; from pathlib import Path; import bcrypt; import streamlit as st. bcrypt — напрямую, без passlib. DB = Path(__file__).resolve().parent / "classnet.db"
+- Без изменений оставь connect, query, change, hash_password, check_new, check_login, done, проверку "user" in st.session_state, вывод flash и весь блок гостя — вкладки «Вход» и «Регистрация» с формами и st.stop() в конце. Заголовок — st.title("🏫 Соцсеть класса")
+- init_db() двумя вызовами change: "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, avatar_file TEXT, avatar_emoji TEXT, avatar_color TEXT)" — столбцы аватарки понадобятся в правке 1; и "CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, created TEXT NOT NULL)"
+- now(): верни datetime.now().isoformat(timespec="seconds"). when(iso): верни iso[:16].replace("T", " "). Под строкой DB: FEED_SQL = "SELECT posts.id, posts.user_id, posts.text, posts.created, users.username FROM posts JOIN users ON users.id = posts.user_id"
+- Всё, что ниже st.stop(), напиши заново. user = st.session_state.user. with st.sidebar: st.subheader(f"👋 {user['name']}"); if st.button("Выйти", key="logout"): st.session_state.user = None и st.rerun()
+- with st.form("post_form", clear_on_submit=True): text = st.text_input("Новый пост", max_chars=280, key="post_text"); add = st.form_submit_button("Опубликовать"). Если add: пустой text.strip() — st.error("Пост пустой"); иначе change("INSERT INTO posts (user_id, text, created) VALUES (?, ?, ?)", (user["id"], text.strip(), now())) и done("✅ Пост опубликован")
+- st.subheader("Лента"); rows = query(FEED_SQL + " ORDER BY posts.id DESC LIMIT 30"); нет строк — st.info("Постов пока нет — напишите первый"). Для каждого r: st.markdown(f"**{r['username']}** · {when(r['created'])}"); st.text(r["text"]); если r["user_id"] == user["id"] — if st.button("🗑 Удалить", key=f"del_{r['id']}"): change("DELETE FROM posts WHERE id = ? AND user_id = ?", (r["id"], user["id"])) и done("🗑 Пост удалён"); после поста — st.divider()
+- Заметки, их правку и удаление, план дел, профиль и ленту из ДЗ, если они есть в моём файле, убери. import os, dotenv и openai тоже убери
+Значения в SQL — только через ?. Запуск в файл не добавляй. Прокомментируй код для новичка. Ответь одним блоком кода. Вот мой app.py урока 21:</div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите в чат группы команду streamlit run classnet/app.py. Запускаем из lesson-22, а не из classnet: так путь у всех одинаковый. Если приложение урока 21 ещё работает, новая соцсеть займёт другой порт, и в старой вкладке останутся «Мои заметки» — поэтому сначала Ctrl+C там, где работает старое. Адрес соцсети — только из строки Local URL. Остальные адреса из терминала — Network URL и External URL, если такая строка есть, — никому не отправляем и на демонстрации не показываем. Network URL — адрес в домашней сети ученика, одноклассникам из других домов он не поможет. Если Windows покажет окно брандмауэра про Python, ученик ничего в нём не разрешает и показывает вам экран. Логины латиницей — anya и borya, пароли каждый придумывает сам, учебные, от 8 символов, разные. Вторая вкладка — тот же адрес; у каждой вкладки своя сессия, поэтому в одной anya, в другой borya. Кнопка «Выйти» теперь в сайдбаре слева. Попросите написать в чат группы «лента», когда в обеих вкладках видны оба поста. Почему одноклассники не зайдут к вам по этому адресу: соцсеть работает на вашем компьютере, а localhost — адрес только для него. Чтобы соцсеть открывалась по ссылке у других, её выкладывают в интернет — это правка 5: кто успеет, сделает её на уроке, остальные — дома. Если не запустилось — слайд 20.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Запуск каркаса</div>
+    <h2>Два аккаунта — <span class="acc">одна лента</span></h2>
+  </div>
+  <ol class="steps" style="gap:14px;flex:1">
+    <li style="flex:1;max-height:96px;font-size:24px;padding:14px 28px"><div>Замените весь код <span class="code-chip">classnet/app.py</span> кодом из ответа и сохраните (<span class="code-chip">Ctrl+S</span>)</div></li>
+    <li style="flex:1;max-height:96px;font-size:24px;padding:14px 28px"><div>Если где-то ещё работает <span class="code-chip">streamlit run</span> урока 21 — остановите его: <span class="code-chip">Ctrl+C</span></div></li>
+    <li style="flex:1;max-height:96px;font-size:24px;padding:14px 28px"><div>В терминале, в папке <span class="code-chip">lesson-22</span>: <span class="code-chip">streamlit run classnet/app.py</span></div></li>
+    <li style="flex:1;max-height:96px;font-size:24px;padding:14px 28px"><div>Зарегистрируйте <span class="code-chip">anya</span>, войдите и опубликуйте пост. Во второй вкладке — <span class="code-chip">borya</span> и его пост</div></li>
+  </ol>
+  <div class="ek-note" style="font-size:20px;padding:18px 24px;margin-bottom:44px">База новая — <span class="code-chip">classnet.db</span>: аккаунты урока 21 сюда не переехали, заводим заново. Терминал со <span class="code-chip">streamlit run</span> не закрывайте.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Момент для К2 и К4: два человека на одном компьютере, одна общая лента. Новый пост сверху. Время — по часам вашего компьютера. Пост, опубликованный во второй вкладке, в первой появится после любого действия там — например, после нового поста: страница перечитывает базу при каждом клике. Под чужим постом кнопки удаления нет. Рядом с app.py в classnet появился classnet.db; в VS Code его не открываем — это не текстовый файл. Окно на слайде — набросок. Аватарки, лайки и комментарии — правки 1–3.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Первый результат</div>
+    <h2>Посты видят все — <span class="acc">удалить можно своё</span></h2>
+  </div>
+  <div class="term">
+    <div class="term-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">БРАУЗЕР</span></div>
+    <div class="term-body" style="font-size:19px;line-height:1.5">🏫 Соцсеть класса                    http://localhost:8501
+Новый пост   [                                  ]
+[ Опубликовать ]
+Лента
+borya · 2026-12-07 15:31
+привет, это borya!
+[ <span style="display:inline-block;filter:brightness(0) invert(1);color:#fff;font-weight:700;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🗑</span> Удалить ]
+anya · 2026-12-07 15:29
+первый пост в соцсети класса!</div>
+  </div>
+  <p>Во вкладке <span class="code-chip">borya</span> видны оба поста, а «<span style="display:inline-block;filter:brightness(0);color:#000;font-weight:900;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🗑</span> Удалить» — только под своим. Аватарок, лайков и комментариев пока нет.</p>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Проговорите по строкам. FEED_SQL — запрос со слайда 11, вынесенный в константу: каждая правка будет его дописывать. К нему приклеиваем порядок и предел — свои готовые куски текста, а значения, как всегда, через знак вопроса. Ник автора выводим через st.markdown жирным: ник состоит только из латинских букв, цифр и подчёркивания — правило регистрации урока 21, поэтому Markdown его не испортит. Текст поста — через st.text: там может быть что угодно. Кнопка удаления. Первое условие прячет её под чужими постами. Второй замок — AND user_id = ? в самом DELETE: даже если кнопку покажут по ошибке, база не удалит чужое. user_id — только из сессии, как в уроке 21. key — у каждой кнопки свой, с номером поста: кнопок «🗑» на странице много, а два одинаковых key Streamlit не допустит. done — знакомый приём урока 21: запомнить сообщение и перезапустить страницу, чтобы лента сразу обновилась.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор кода</div>
+    <h2>Лента — <span class="acc">один запрос</span>, удаление — своё</h2>
+  </div>
+  <p><span class="code-chip">FEED_SQL</span> склеивает пост с автором. Кнопка «<span style="display:inline-block;filter:brightness(0);color:#000;font-weight:900;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🗑</span>» есть только у своих постов, а <span class="code-chip">DELETE</span> ещё раз проверяет автора.</p>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="max-height:none;font-size:16px;line-height:1.4;padding:8px 20px;font-variant-ligatures:none">FEED_SQL = (  <span class="cm"># лента: пост и его автор одним запросом</span>
+    <span class="st">"SELECT posts.id, posts.user_id, posts.text, posts.created, users.username "</span>
+    <span class="st">"FROM posts JOIN users ON users.id = posts.user_id"</span>
+)
+…
+rows = query(FEED_SQL + <span class="st">" ORDER BY posts.id DESC LIMIT 30"</span>)  <span class="cm"># новые сверху</span>
+…
+<span class="kw">for</span> r <span class="kw">in</span> rows:
+    st.markdown(f<span class="st">"**{r['username']}** · {when(r['created'])}"</span>)
+    st.text(r[<span class="st">"text"</span>])  <span class="cm"># st.text: Markdown не испортит текст</span>
+    <span class="kw">if</span> r[<span class="st">"user_id"</span>] == user[<span class="st">"id"</span>]:  <span class="cm"># кнопка — только под своим постом</span>
+        <span class="kw">if</span> st.button(<span class="st">"<span style="display:inline-block;filter:brightness(0);color:#000;font-weight:900;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🗑</span> Удалить"</span>, key=f<span class="st">"del_{r['id']}"</span>):
+            change(<span class="st">"DELETE FROM posts WHERE id = ? AND user_id = ?"</span>, (r[<span class="st">"id"</span>], user[<span class="st">"id"</span>]))
+            done(<span class="st">"<span style="display:inline-block;filter:brightness(0);color:#000;font-weight:900;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🗑</span> Пост удалён"</span>)
+    st.divider()</div>
+  </div>
+  <div class="ek-note" style="font-size:17px;padding:12px 20px">У каждой кнопки «<span style="display:inline-block;filter:brightness(0);color:#000;font-weight:900;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🗑</span>» свой <span class="code-chip">key</span> с номером поста. Две кнопки с одинаковым <span class="code-chip">key</span> Streamlit не пропустит.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой момент для К2 и К4. На уроке 21 главное правило было «каждый видит только своё». Сегодня наоборот: лента общая, посты видят все, кто входит в соцсеть. Но менять и удалять по-прежнему можно только своё. Это обычное устройство соцсетей: читать — всем, менять — только автору. А в опубликованной соцсети «все» — это любой, у кого есть ссылка. Поговорите о правилах — это важнее кода. Соцсеть — это люди. То, что вы пишете, видят все. Не пишем того, чего не сказали бы человеку в лицо. Ники — не настоящие имена и фамилии, никаких телефонов, адресов, паролей и номеров школы. Описание аватарки — без имён и реальных людей: оно уходит в нейросеть-художник, а потом записывается внутрь файла картинки. Если кто-то пишет обидное — не отвечайте, скажите взрослому: преподавателю или родителям. Свой лишний пост удалите кнопкой 🗑. Чужой пост в соцсети удалить может только его автор. Если в опубликованной соцсети автор неподходящего поста его не удаляет, владелец соцсети удаляет всё приложение целиком, и взрослый поможет ему это сделать. Как удалить приложение, написано в шагах публикации. Дальше правки: аватарки → лайки → комментарии, потом подписки, а кто опережает — сначала публикация.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Момент урока</div>
+    <h2>Читать — <span class="acc">всем</span>, удалять — только автору</h2>
+  </div>
+  <div class="vs" style="margin-top:20px">
+    <div class="vs-col vs-col--plain">
+      <h4>Урок 21 (было)</h4>
+      <p><span class="code-chip">WHERE user_id = ?</span> в списке: каждый видит только свои заметки.</p>
+      <p class="note">Личный блокнот.</p>
+    </div>
+    <div class="vs-col vs-col--win">
+      <h4>Урок 22 (стало)</h4>
+      <p>В ленте условия нет: посты видят все. А в <span class="code-chip">DELETE</span> — <span class="code-chip">AND user_id = ?</span>: удалить можно только своё.</p>
+      <p class="note">Общая стена класса.</p>
+    </div>
+  </div>
+  <div class="ek-note ek-note--red">Правила соцсети класса: ник вместо имени и фамилии; никаких телефонов, адресов и паролей; не смеёмся над людьми. Написали лишнее — удалите свой пост.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пробегитесь по ситуациям. Кому не помогло — пусть пришлёт в чат группы текст ошибки или покажет экран. Команда streamlit не нашлась — python -m streamlit run запускает Streamlit тем же Python, которым работает команда python. Старая страница: если приложение урока 21 работает, новое займёт следующий порт, и в старой вкладке останутся заметки; смотрите строку Local URL в терминале. Лента показывает только свои посты — DeepSeek перенёс из урока 21 условие списка заметок. Ошибка про key: у кнопок удаления key без номера поста, а кнопок много. NameError: DeepSeek потерял строку — импорт, например from datetime import datetime, или кусок кода. Пусть ученик вставит текст ошибки в тот же чат DeepSeek и допишет под ним «Верни весь файл, без пропусков»: по одной этой фразе, без текста ошибки, DeepSeek может вернуть тот же файл. Если пришла ошибка no such column — таблицы в classnet.db создала прошлая версия файла, а новая ждёт других столбцов: CREATE TABLE IF NOT EXISTS готовую таблицу не меняет. Остановите Streamlit (Ctrl+C), в проводнике переименуйте classnet.db в classnet_old.db — не удаляйте — и запустите снова: база создастся заново, аккаунты заведите ещё раз. Отдельно — столбцы аватарки. Если DeepSeek потерял их в CREATE TABLE users, каркас этого не заметит: он их не читает и без них работает. Но после правки 1 на странице будет красная IndexError в show_avatar, а не no such column (слайд 34). Поэтому, пока база свежая, попросите всех за 15 секунд проверить: в app.py нажать Ctrl+F (на Mac — Cmd+F) и найти avatar_file. Нашлось в строке CREATE TABLE users — всё в порядке. Не нашлось — DeepSeek потерял столбцы: пусть ученик попросит в том же чате «Верни CREATE TABLE users точно как в моём промпте каркаса. Верни весь файл», заменит код, переименует classnet.db, как выше, и заведёт аккаунты заново. Если в коде passlib — попросите переписать на bcrypt напрямую. Каркас не чинится за 2 минуты — пришлите app_base.py и фразу для запасной копии (заметка слайда 2). Непонятную ошибку целиком — в тот же чат DeepSeek.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Если каркас не запустился</div>
+    <h2>Типичные ситуации <span class="acc">с соцсетью</span></h2>
+  </div>
+  <div class="kv">
+    <div class="kv-row" style="padding:14px 4px"><div class="k" style="text-transform:none;font-size:17px">Терминал не знает команду <span class="code-chip" style="white-space:normal">streamlit</span></div><div class="v" style="font-size:19px">Запустите так: <span class="code-chip">python -m streamlit run classnet/app.py</span>.</div></div>
+    <div class="kv-row" style="padding:14px 4px"><div class="k" style="text-transform:none;font-size:17px">На странице «Мои заметки», а не соцсеть</div><div class="v" style="font-size:19px">Ещё работает урок 21. Остановите его <span class="code-chip">Ctrl+C</span> и откройте адрес из Local URL нового запуска.</div></div>
+    <div class="kv-row" style="padding:14px 4px"><div class="k" style="text-transform:none;font-size:17px">В ленте только свои посты</div><div class="v" style="font-size:19px">От урока 21 в запросе ленты остался <span class="code-chip">WHERE user_id = ?</span>. Попросите убрать: лента общая.</div></div>
+    <div class="kv-row" style="padding:14px 4px"><div class="k" style="text-transform:none;font-size:17px"><span class="code-chip" style="white-space:normal">NameError</span>, например про <span class="code-chip" style="white-space:normal">now</span> или <span class="code-chip" style="white-space:normal">datetime</span></div><div class="v" style="font-size:19px">DeepSeek потерял строку. Вставьте ошибку в тот же чат и допишите: «Верни весь файл, без пропусков».</div></div>
+    <div class="kv-row" style="padding:14px 4px"><div class="k" style="text-transform:none;font-size:17px">Ошибка про одинаковый <span class="code-chip" style="white-space:normal">key</span></div><div class="v" style="font-size:19px">У кнопок «<span style="color:#17171C;font-weight:700;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🗑</span>» один <span class="code-chip">key</span>. В нём должен быть номер поста.</div></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите промпт в чат группы целиком — обе части, со слайдов 21 и 22, одним сообщением или файлом pravka-1.txt. На слайдах он разбит на две части только для того, чтобы его было видно на демонстрации экрана. Ученик вставляет его в тот же чат DeepSeek и отправляет одним сообщением. Правка — около 8 минут вместе с разбором и проверкой. Это главная правка для К3. Пока DeepSeek печатает файл, объясните четыре идеи — две на этом слайде, две на следующем — и попросите каждого придумать описание своей аватарки по-английски, 3–6 слов. Первая — что показать. Функция рисования, списки и запасной путь переезжают из avatar.py без изменений. Что показать, решает show_avatar: есть картинка в базе и в папке — её; нет — эмодзи-кружок, если эмодзи и цвет из наших списков; нет и его — аватарку по нику. Кружок рисует avatar_svg — подробнее на разборе. default_avatar складывает номера букв ника и по сумме выбирает эмодзи и цвет: у одного ника всегда одна и та же аватарка. Вторая — предохранитель урока 16: не больше 10 нажатий «Нарисовать» на вкладку. Школьный ключ нажатие тратит, только если сработал запасной путь, и не больше одного раза. WAIT = 45 — пауза между картинками, о ней на следующем слайде.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 1 · аватарка · часть 1/2</div>
+    <h2>Аватарка <span class="acc">по описанию</span> — у каждого</h2>
+  </div>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">Добавь аватарки: Pollinations рисует картинку по описанию в папку avatars, а не получилось — DeepSeek подбирает запасную: эмодзи и цвет.
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- Импорты: прежние не удаляй, добавь import json; import os; import time; from urllib.parse import quote; import requests; from dotenv import load_dotenv; from openai import OpenAI. Сразу после строки DB = …: load_dotenv(Path(__file__).resolve().parent / ".env"); KEY = os.getenv("DEEPSEEK_KEY"); AVATARS = Path(__file__).resolve().parent / "avatars"; WAIT = 45; LIMIT = 10. Без ключа st.stop() не вызывай
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- Перенеси из avatar.py без изменений DRAW_URL, EMOJIS, COLORS, AVATAR_PROMPT, draw_avatar и pick_avatar. HERE и код запуска не переноси
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- default_avatar(name): n = sum(ord(ch) for ch in name); верни EMOJIS[n % len(EMOJIS)], list(COLORS)[n % len(COLORS)]
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- avatar_svg(emoji, color): верни '&lt;svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"&gt;' + f'&lt;circle cx="50" cy="50" r="50" fill="{COLORS[color]}"/&gt;' + f'&lt;text x="50" y="68" font-size="54" text-anchor="middle"&gt;{emoji}&lt;/text&gt;&lt;/svg&gt;'
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- show_avatar(row, width): если row["avatar_file"] и файл AVATARS / row["avatar_file"] существует — st.image(str(AVATARS / row["avatar_file"]), width=width) и return. Дальше emoji, color = row["avatar_emoji"], row["avatar_color"]; emoji нет в EMOJIS или color нет в COLORS — emoji, color = default_avatar(row["username"]); st.image(avatar_svg(emoji, color), width=width)
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- Рядом с проверкой "user" in st.session_state: нет "calls" — st.session_state.calls = 0; нет "drawn" — st.session_state.drawn = 0.0. can_spend(): st.session_state.calls &gt;= LIMIT — st.warning("Лимит обращений к AI на эту вкладку исчерпан") и верни False; иначе calls += 1 и верни True</span></div>
+  </div>
+  <div class="ek-note" style="font-size:15px;padding:8px 16px">После каждой правки замените весь код <span class="code-chip">classnet/app.py</span> кодом из ответа, сохраните и обновите страницу. После обновления войдите снова — так и задумано.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Это вторая часть того же промпта: отдельно в чат группы её не присылайте. Третья идея — главный путь. Кнопка «🎨 Нарисовать» вызывает draw_avatar из разминки. Описание — по-английски, как в разминке: русские описания Pollinations не понимает, даже внутри английского шаблона. Есть в описании хоть одна русская буква — программа к сервису не идёт и просит написать по-английски; ни 45 секунд, ни предохранитель на это не тратятся. Картинка ложится в classnet/avatars под номером пользователя: у anya — 1.jpg, у borya — 2.jpg. В users программа пишет только имя файла. seed — номер пользователя, поэтому одно и то же описание у anya и borya даст разные картинки. Пока сервис рисует, st.spinner показывает в сайдбаре значок загрузки с подписью «Рисую аватарку…»: кнопка и спиннер стоят внутри with st.sidebar. Ответ пришёл или сервис не ответил — подпись исчезает сама. Вкладка помнит, когда последний раз просила картинку, и раньше 45 секунд рисовать не даёт. Но вкладки друг про друга не знают, а сервис считает по интернет-адресу. Значит, между картинками anya и borya на одном компьютере минуту выжидаете вы сами. Четвёртая — запасной путь, backup_avatar. Картинка не получилась — нет сети, сервис не успел за минуту, 402 или адрес перестал отвечать, — и DeepSeek подбирает эмодзи и цвет, как в разминке. В базе avatar_file становится пустым: «картинки нет, показывай кружок». Нет ключа — запасного AI нет, и аватарка остаётся прежней. В try у backup_avatar — только запрос к AI: так except ловит именно ошибки AI, а запись в базу и перезапуск страницы идут уже после него. me — свежая строка из базы про того, кто вошёл: в сессии лежат только номер и ник, а аватарку берём из users. Оба UPDATE меняют только свою строку — номер из сессии. В FEED_SQL добавляются три столбца аватарки, поэтому лента показывает аватарку у каждого поста.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 1 · часть 2/2 · то же сообщение</div>
+    <h2>Кнопка «Нарисовать» и <span class="acc">аватарки в ленте</span></h2>
+  </div>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">Продолжение · то же сообщение</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;"><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- backup_avatar(user_id, about) — сразу после can_spend. Нет KEY — st.warning("Картинка не получилась, а AI выключен — аватарка осталась прежней") и return. В try — только result = pick_avatar(about); except Exception as e — print("Ошибка AI:", e), st.error("Картинка не получилась, и AI недоступен — попробуйте через минуту") и return. result is None — st.warning("Картинка не получилась, а AI ответил не по правилам — попробуйте через минуту") и return. Иначе emoji, color, why = result; change("UPDATE users SET avatar_file = NULL, avatar_emoji = ?, avatar_color = ? WHERE id = ?", (emoji, color, user_id)) и done(f"Картинка не получилась — запасная аватарка {emoji}: {why}")
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- В FEED_SQL после users.username добавь users.avatar_file, users.avatar_emoji, users.avatar_color
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- Сразу после user = st.session_state.user: me = query("SELECT * FROM users WHERE id = ?", (user["id"],))[0]. В with st.sidebar первой строкой — show_avatar(me, 96)
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- В сайдбаре ниже «Выйти»: st.subheader("Моя аватарка"); with st.form("avatar_form", clear_on_submit=True): about = st.text_input("Опишите аватарку по-английски — без имён и реальных людей", max_chars=100, key="avatar_about"); draw = st.form_submit_button("🎨 Нарисовать"). Если draw: about = about.strip(); пустой about — st.error("Опишите аватарку словами"); elif re.search("[а-яё]", about.lower()) — st.warning("Pollinations не понимает русский — опишите по-английски, например: fox with headphones"); elif time.time() - st.session_state.drawn &lt; WAIT — st.warning("Рисовать можно раз в 45 секунд — подождите и опишите снова"); elif can_spend(): st.session_state.drawn = time.time(); AVATARS.mkdir(exist_ok=True); pic = f"{user['id']}.jpg"; with st.spinner("Рисую аватарку — это может занять до минуты"): внутри только ok = draw_avatar(about, user["id"], AVATARS / pic). После with: ok — change("UPDATE users SET avatar_file = ? WHERE id = ?", (pic, user["id"])) и done("🎨 Аватарка нарисована"); иначе backup_avatar(user["id"], about)
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:4px">- В ленте каждый пост: c1, c2 = st.columns([1, 8]); в c1 — show_avatar(r, 48); в c2 — строка автора, текст и кнопка удаления, как раньше; st.divider() — после колонок
+</span><span style="display:block;padding-left:0;margin-top:4px">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Около 5 минут: сначала разбор, потом проверка. Проговорите по строкам. Сначала бесплатные проверки: пустое описание, русские буквы и 45 секунд. Первые две спрятаны под многоточием. re.search ищет в описании хоть одну букву от а до я или ё, а lower заранее делает большие буквы маленькими — модуль re вы видели в уроке 21, в правиле логина. Нашлась русская буква — программа просит написать по-английски и к сервису не идёт. st.session_state.drawn — время последней просьбы этой вкладки; time.time — текущее время в секундах. Прошло меньше WAIT — просим подождать и к сервису не идём. Потом предохранитель can_spend. Время запоминаем до запроса: даже если картинка не получится, следующая попытка — не раньше чем через 45 секунд, иначе сервис снова откажет. mkdir создаёт папку avatars, если её ещё нет. Имя файла — номер пользователя: перерисовал — новый файл ляжет на место старого, а лишних картинок не копится. with st.spinner: пока выполняется блок внутри with, в сайдбаре крутится значок с подписью; блок закончился — подпись исчезает. Поэтому итог — «Аватарка нарисована» или запасной путь — программа показывает сама, уже после with. Получилось — в users пишем имя файла, и done перезапускает страницу с сообщением. Не получилось — backup_avatar: запасной эмодзи от DeepSeek, а в базе avatar_file становится пустым. Теперь show_avatar — на слайде его нет, он выше в файле. Он работает с любой строкой, где есть ник и столбцы аватарки: с me в сайдбаре, с постом в ленте, а в правке 4 — с одноклассником. Есть имя файла и сам файл в папке — st.image показывает картинку с диска. Нет — эмодзи-кружок. Его программа рисует сама в формате SVG: это картинка, записанная текстом, — «круг такого-то цвета, в середине такой-то значок», и st.image понимает такую строку. Перед этим show_avatar ещё раз сверяет эмодзи и цвет со списками: в картинку попадает только то, что мы сами положили в списки. Пусто или чужое — аватарка по нику. Дальше проверка для К3 и К4, около 3 минут, — зелёная заметка внизу слайда. Проговорите её по шагам. Во вкладке anya в сайдбаре опишите свою аватарку по-английски, 3–6 слов, нажмите «🎨 Нарисовать» и ждите до минуты. Сверху появится «🎨 Аватарка нарисована», а картинка — в сайдбаре и у постов anya; лежит она в classnet/avatars, и лента берёт её с диска. Потом во вкладке borya опубликуйте пост — у постов anya там уже картинка. И только через минуту после anya нарисуйте аватарку borya: с одного интернет-адреса — одна картинка в 45 секунд. «Картинка не получилась — запасная аватарка …» и кружок вместо картинки — это запасной путь, а не поломка. Пока ученики ждут картинку, программа не зависла: в сайдбаре крутится «Рисую аватарку…». Когда ответ придёт или сервис не ответит, подпись исчезнет сама. Попросите каждого написать в чат группы одно слово: «картинка» или «запасная». Саму картинку и папку avatars в чат не присылаем: в файл записано описание. Описание — по-английски, 3–6 слов: русские описания Pollinations не понимает. Написали по-русски — программа ответит «Pollinations не понимает русский…» и к сервису не пойдёт; поле очистится, наберите описание по-английски — ждать 45 секунд после русской попытки не нужно. Кому трудно по-английски, пусть напишет в чат группы по-русски, что хочет нарисовать, а вы ответите английским вариантом. Или пусть откроет DeepSeek в новой вкладке браузера и в новом чате спросит: «Переведи на английский: …». Чат урока для перевода не берём. Придумайте каждый своё описание: у anya у всех номер 1, а то же описание и тот же seed дают ту же картинку. Если нужен пример, назовите вслух an owl who loves books, но предупредите: если его возьмёт вся группа, у всех будет одна и та же сова, а если пример из подсказки про русский — одна и та же лиса. Картинка может не во всём совпасть с описанием — нейросеть рисует по-своему. В правом нижнем углу картинки — подпись pollinations.ai: так сервис подписывает бесплатные картинки. В сайдбаре и в ленте картинка маленькая, и подписи там почти не видно. В полном размере её видно: щёлкните classnet/avatars/1.jpg в проводнике VS Code. Пост borya — это и есть пауза: пока он публикуется, проходят нужные 45 секунд. Кто поспешит и нажмёт «Нарисовать» у borya сразу, скорее всего, получит запасную аватарку: сервис откажет с кодом 402, это квиз 2. Через минуту можно описать ещё раз — и, скорее всего, будет картинка. Запасная может прийти и с первой попытки, даже у anya: сервис иногда отвечает 503 — в терминале «Картинка не получилась: 503 Server Error…». В таком ответе сервис сам пишет, что сейчас на пределе. Это не поломка и не ошибка ученика: через минуту введите описание снова и нажмите «Нарисовать». «Рисовать можно раз в 45 секунд…» — вкладка сама не дала нарисовать раньше срока, а поле очистилось: через минуту введите описание снова. Не нравится картинка — опишите иначе и нажмите ещё раз, не раньше чем через 45 секунд. «Лимит обращений к AI на эту вкладку исчерпан» — сработал предохранитель: 10 нажатий на вкладку, аватарка остаётся прежней, а соцсеть работает дальше. Если почти у всех «запасная» — сервис не отвечает у группы: покажите на своём экране avatar_test.jpg из подготовки, а соцсеть работает и с запасными аватарками. После правки обе вкладки нужно обновить и войти снова. Если вместо аватарки пустое место, текст или красная ошибка — слайд 34.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор кода · проверка</div>
+    <h2>Сначала <span class="acc">картинка</span>, не вышло — запасная</h2>
+  </div>
+  <p>Русское описание и слишком частые просьбы программа к сервису не пускает. Картинка получилась — в базу её имя. Нет — <span class="code-chip">backup_avatar</span>: эмодзи и цвет от DeepSeek.</p>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:14px;line-height:1.3;font-variant-ligatures:none;">    if draw:
+        about = about.strip()
+        …
+        elif time.time() - st.session_state.drawn &lt; WAIT:  # эта вкладка рисовала недавно
+            st.warning("Рисовать можно раз в 45 секунд — подождите и опишите снова")
+        elif can_spend():  # предохранитель: счётчик растёт только по кнопке
+            st.session_state.drawn = time.time()
+            AVATARS.mkdir(exist_ok=True)  # папка для картинок; уже есть — ничего не делает
+            pic = f"{user['id']}.jpg"  # у каждого свой файл: 1.jpg, 2.jpg…
+            with st.spinner("Рисую аватарку — это может занять до минуты"):
+                ok = draw_avatar(about, user["id"], AVATARS / pic)
+            if ok:  # картинка в папке, в базе — её имя
+                change("UPDATE users SET avatar_file = ? WHERE id = ?", (pic, user["id"]))
+                done("🎨 Аватарка нарисована")
+            else:
+                backup_avatar(user["id"], about)  # запасной путь: эмодзи от DeepSeek</div>
+  </div>
+  <div class="ek-note ek-note--green">Проверка: во вкладке <span class="code-chip">anya</span> опишите аватарку по-английски и нажмите «🎨 Нарисовать» — ждите до минуты. Кружок вместо картинки — запасной путь, не поломка. <span class="code-chip">borya</span> — через минуту: одна картинка в 45 секунд.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите промпт в чат группы. Правка — в тот же чат DeepSeek, около 5 минут вместе с проверкой. Главная правка для К2. Пока DeepSeek печатает, объясните три идеи. Первая — UNIQUE на пару: в likes не может быть двух одинаковых строк «этот человек — этот пост». Вторая — приём урока 21: там база не пускала второй такой же логин, программа ловила IntegrityError и писала «Такой логин уже есть». Здесь та же ошибка значит «лайк уже стоит» — и программа его снимает. Отдельно спрашивать базу «есть ли лайк» не нужно: база сама ответит. Третья — число лайков: в FEED_SQL появляется маленький запрос внутри большого. Для каждого поста он считает строки likes с номером этого поста. my_likes — номера постов, которые лайкнул тот, кто вошёл: по ним сердце красное или белое. У каждой кнопки ❤️ свой key с номером поста. st.rerun сразу перерисовывает страницу с новым числом. ON DELETE CASCADE: удалили пост — база сама удалит его лайки.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 2 · лайки</div>
+    <h2>Лайк: <span class="acc">один человек — один раз</span></h2>
+  </div>
+  <p>Лайк — строка в <span class="code-chip">likes</span>. Повторить её не даст <span class="code-chip">UNIQUE</span>, а программа поймёт отказ базы как «снять лайк».</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:16px;line-height:1.3;font-variant-ligatures:none;">Добавь лайки: у одного человека — один лайк на пост, второе нажатие снимает лайк.
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В init_db третьим вызовом change: "CREATE TABLE IF NOT EXISTS likes (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, UNIQUE (user_id, post_id))"
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- toggle_like(user_id, post_id): try — change("INSERT INTO likes (user_id, post_id) VALUES (?, ?)", (user_id, post_id)); except sqlite3.IntegrityError — лайк уже есть, поэтому change("DELETE FROM likes WHERE user_id = ? AND post_id = ?", (user_id, post_id)). Заранее отдельным SELECT лайк не проверяй: второй такой же лайк отклонит UNIQUE
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В FEED_SQL после users.avatar_color добавь (SELECT COUNT(*) FROM likes WHERE likes.post_id = posts.id) AS likes
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Перед циклом по постам: my_likes = {x["post_id"] for x in query("SELECT post_id FROM likes WHERE user_id = ?", (user["id"],))}
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В c2 под текстом поста: b1, b2, _ = st.columns([1, 1, 4]). heart = "❤️" if r["id"] in my_likes else "🤍"; if b1.button(f"{heart} {r['likes']}", key=f"like_{r['id']}"): toggle_like(user["id"], r["id"]) и st.rerun(). Кнопку удаления своего поста перенеси в b2 и подпиши "<span style="color:#17171C;font-weight:700;font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif">🗑</span>", key оставь прежний
+</span><span style="display:block;padding-left:0">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Проговорите по строкам. toggle_like пробует добавить строку. Получилось — лайк поставлен. Не получилось из-за UNIQUE — база ответила IntegrityError, значит, такая строка уже есть, и программа удаляет её. Подзапрос в FEED_SQL: для каждого поста считается COUNT — сколько строк likes с его номером. Скобки и AS likes — результат подзапроса становится столбцом likes в строке ленты, и подпись кнопки берёт число оттуда. heart — красное сердце, если номер поста есть в my_likes. Кнопка вызывает toggle_like и сразу перезапускает страницу. Опыт для К2 — пусть каждый сделает и напишет в чат группы «0», когда лайк снялся. Во вкладке anya число на её посте обновится после любого действия там. Кто опережает: пусть подумает, что будет, если открыть соцсеть как borya в двух вкладках и нажать ❤️ в обеих, — это квиз 1.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор кода · опыт</div>
+    <h2><span class="acc">UNIQUE</span> решает, а кнопка слушается</h2>
+  </div>
+  <p><span class="code-chip">INSERT</span> прошёл — лайк поставлен. База отказала — значит, лайк уже есть, и программа его снимает. Число лайков считает подзапрос.</p>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:14px;line-height:1.3;font-variant-ligatures:none;">def toggle_like(user_id, post_id):  # нет лайка — поставить, есть — снять
+    try:
+        change("INSERT INTO likes (user_id, post_id) VALUES (?, ?)", (user_id, post_id))
+    except sqlite3.IntegrityError:  # UNIQUE (user_id, post_id): такой лайк уже есть
+        change("DELETE FROM likes WHERE user_id = ? AND post_id = ?", (user_id, post_id))
+…
+    "(SELECT COUNT(*) FROM likes WHERE likes.post_id = posts.id) AS likes "
+…
+        heart = "❤️" if r["id"] in my_likes else "🤍"  # мой лайк уже стоит?
+        if b1.button(f"{heart} {r['likes']}", key=f"like_{r['id']}"):  # у каждой кнопки свой key
+            toggle_like(user["id"], r["id"])
+            st.rerun()  # сразу показать новое число</div>
+  </div>
+  <div class="ek-note ek-note--green">Опыт: во вкладке <span class="code-chip">borya</span> нажмите 🤍 под постом <span class="code-chip">anya</span> → ❤️ 1. Нажмите ещё раз → 🤍 0. Второй лайк база не пустила — и программа сняла первый.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите промпт в чат группы. Правка — в тот же чат DeepSeek, около 6 минут вместе с проверкой. Это правка для К2. Пока DeepSeek печатает, объясните. Таблица comments ссылается на две таблицы сразу: post_id — к какому посту, user_id — кто написал. Число комментариев считает такой же подзапрос, как у лайков. Под постом — st.expander: свёрнутый блок, который открывается щелчком, чтобы лента не утонула в переписке. Внутри — список комментариев, старые сверху, как в любой переписке, и форма. Форм на странице много — по одной на пост, поэтому у каждой свой key с номером поста, и у поля тоже. clear_on_submit очищает поле после отправки. Комментарий — до 200 символов и не пустой. Показываем через st.text, как посты. Ник автора комментария даёт тот же JOIN, что в ленте.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 3 · комментарии</div>
+    <h2>Комментарии <span class="acc">под постом</span></h2>
+  </div>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">Добавь комментарии под постами.
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В init_db ещё один вызов change: "CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, created TEXT NOT NULL)"
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В FEED_SQL после AS likes добавь , (SELECT COUNT(*) FROM comments WHERE comments.post_id = posts.id) AS comments
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В c2 под кнопками: with st.expander(f"💬 Комментарии ({r['comments']})", key=f"comments_{r['id']}"). Внутри: comments = query("SELECT comments.text, comments.created, users.username FROM comments JOIN users ON users.id = comments.user_id WHERE comments.post_id = ? ORDER BY comments.id", (r["id"],)); нет комментариев — st.caption("Комментариев пока нет"); для каждого c — st.text(f"{c['username']} · {when(c['created'])}: {c['text']}")
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Ниже, в том же expander: with st.form(f"comment_form_{r['id']}", clear_on_submit=True): ctext = st.text_input("Комментарий", max_chars=200, key=f"comment_text_{r['id']}"); send = st.form_submit_button("Отправить"). Если send: пустой ctext.strip() — st.error("Комментарий пустой"); иначе change("INSERT INTO comments (post_id, user_id, text, created) VALUES (?, ?, ?, ?)", (r["id"], user["id"], ctext.strip(), now())) и done("💬 Комментарий добавлен")
+</span><span style="display:block;padding-left:0">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+  <div class="ek-note">Комментарий тоже ссылается и на пост, и на автора. Удалили пост — база сама удалит комментарии к нему.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Проговорите по строкам. expander с подписью, где сразу видно число комментариев, и со своим key. Запрос комментариев — снова JOIN: строка комментария плюс ник автора, только для этого поста, старые сверху. Нет комментариев — серая подпись. Форма — с key от номера поста: на странице до 30 форм, и Streamlit должен их различать. Опыт для К2: пусть каждый в двух вкладках оставит комментарий от anya под постом borya и от borya под постом anya, а потом напишет в чат группы «есть». Потом опыт с удалением — тоже у каждого, на отдельном посте. Первый пост anya не удаляйте: он нужен для квиза 1. Во вкладке anya опубликуйте пост «проверка», поставьте ему ❤️ и напишите под ним комментарий, потом удалите пост кнопкой 🗑. Пост пропал вместе с лайком и комментарием: их строки база удалила сама, это ON DELETE CASCADE. После добавления комментария страница перезапускается; если блок свернулся, раскройте его снова — комментарий на месте.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор кода</div>
+    <h2>У каждого поста <span class="acc">своя форма</span></h2>
+  </div>
+  <p>Комментарии одного поста — <span class="code-chip">WHERE comments.post_id = ?</span>. Форма и поле под постом получают <span class="code-chip">key</span> с его номером.</p>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:14px;line-height:1.3;font-variant-ligatures:none;">        with st.expander(f"💬 Комментарии ({r['comments']})", key=f"comments_{r['id']}"):
+            comments = query(
+                "SELECT comments.text, comments.created, users.username FROM comments "
+                "JOIN users ON users.id = comments.user_id "
+                "WHERE comments.post_id = ? ORDER BY comments.id",  # старые сверху, как в переписке
+                (r["id"],),
+            )
+            if not comments:
+                st.caption("Комментариев пока нет")
+            for c in comments:
+                st.text(f"{c['username']} · {when(c['created'])}: {c['text']}")
+            with st.form(f"comment_form_{r['id']}", clear_on_submit=True):  # своя форма у каждого поста
+                ctext = st.text_input("Комментарий", max_chars=200, key=f"comment_text_{r['id']}")
+                send = st.form_submit_button("Отправить")</div>
+  </div>
+  <div class="ek-note ek-note--green">Проверка: <span class="code-chip">borya</span> пишет комментарий под постом <span class="code-chip">anya</span>. Во вкладке <span class="code-chip">anya</span> поставьте ❤️ под постом <span class="code-chip">borya</span> — страница перечитает базу, и у её поста «💬 Комментарии (1)».</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К2, около 4 минут вместе с проверкой. Делают все, если к 44-й минуте правка 3 работает у большинства. Нет — покажите правку 4 на своём экране в lesson-22-demo (там уже версия после правки 4) с 44-й по 47-ю минуту, а ученикам скажите, что её промпт есть в lesson22-dz.txt. Тогда подписки из карточки закрыты частично. Идеи правки. follows — снова пара номеров: кто подписался и на кого. UNIQUE не даёт подписаться дважды, CHECK — подписаться на себя. toggle_follow устроен как toggle_like: база отказала — значит, уже подписан, и программа отписывает. В сайдбаре — все, кроме себя: условие id <> ? — «номер не равен моему». У каждого одноклассника аватарка и кнопка со своим key. Над лентой — переключатель «Все / Мои подписки». Лента подписок — тот же FEED_SQL плюс условие: автор поста среди тех, на кого я подписан. Склеиваем мы только свои готовые куски SQL, а номер того, кто вошёл, по-прежнему идёт через знак вопроса.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 4 · подписки</div>
+    <h2>Подписки и лента <span class="acc">«Мои подписки»</span></h2>
+  </div>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">Добавь подписки и ленту «Мои подписки».
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В init_db ещё один вызов change: "CREATE TABLE IF NOT EXISTS follows (follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, followed_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, UNIQUE (follower_id, followed_id), CHECK (follower_id &lt;&gt; followed_id))"
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- toggle_follow(follower_id, followed_id), как toggle_like: pair = (follower_id, followed_id); try — change("INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)", pair); except sqlite3.IntegrityError — change("DELETE FROM follows WHERE follower_id = ? AND followed_id = ?", pair)
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В самом конце сайдбара: st.subheader("👥 Одноклассники"); following = {x["followed_id"] for x in query("SELECT followed_id FROM follows WHERE follower_id = ?", (user["id"],))}; others = query("SELECT * FROM users WHERE id &lt;&gt; ? ORDER BY username", (user["id"],)); нет others — st.caption("Пока никого: зарегистрируйте одноклассника в новой вкладке"). Для каждого u из others: a, b = st.columns([1, 3]); в a — show_avatar(u, 40); в b — st.markdown(f"**{u['username']}**"), label = "✅ Отписаться" if u["id"] in following else "➕ Подписаться" и if st.button(label, key=f"follow_{u['id']}"): toggle_follow(user["id"], u["id"]) и st.rerun()
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Сразу под st.subheader("Лента"): mode = st.radio("Показать", ["Все", "Мои подписки"], horizontal=True, key="feed_mode"). Если mode == "Мои подписки" — rows = query(FEED_SQL + " WHERE posts.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?) ORDER BY posts.id DESC LIMIT 30", (user["id"],)), иначе прежний запрос. Пустая лента в режиме «Мои подписки» — st.info("В подписках пока пусто: подпишитесь на одноклассников в сайдбаре"), в режиме «Все» — прежнее сообщение
+</span><span style="display:block;padding-left:0">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Проговорите по строкам. toggle_follow — та же схема: вставить пару, а при отказе базы — удалить. IN с подзапросом читается так: номер автора поста входит в список тех, на кого подписан вошедший. Подзапрос выдаёт этот список из follows. Чтобы показать CHECK, кода менять не нужно: кнопки «Подписаться» на себя в списке нет — запрос с id <> ? убрал из списка того, кто вошёл. А если программа когда-нибудь ошибётся и попробует, база не пустит: CHECK проверяет каждую запись. Пусть каждый во вкладке anya подпишет её на borya и напишет в чат группы «подписка», когда в «Мои подписки» остались только посты borya. Если показывали правку 4 на своём экране — сделайте то же в lesson-22-demo.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор кода · опыт</div>
+    <h2>Подписка — тоже <span class="acc">пара с UNIQUE</span></h2>
+  </div>
+  <p><span class="code-chip">toggle_follow</span> устроен как <span class="code-chip">toggle_like</span>. Лента подписок — тот же <span class="code-chip">FEED_SQL</span> с условием «автор среди тех, на кого я подписан».</p>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:14px;line-height:1.3;font-variant-ligatures:none;">def toggle_follow(follower_id, followed_id):  # не подписан — подписаться, подписан — отписаться
+    pair = (follower_id, followed_id)
+    try:
+        change("INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)", pair)
+    except sqlite3.IntegrityError:  # UNIQUE: уже подписан — значит, отписываемся
+        change("DELETE FROM follows WHERE follower_id = ? AND followed_id = ?", pair)
+…
+if mode == "Мои подписки":  # только посты тех, на кого я подписан
+    rows = query(
+        FEED_SQL + " WHERE posts.user_id IN "
+        "(SELECT followed_id FROM follows WHERE follower_id = ?) "
+        "ORDER BY posts.id DESC LIMIT 30",
+        (user["id"],),
+    )
+else:
+    rows = query(FEED_SQL + " ORDER BY posts.id DESC LIMIT 30")  # новые сверху</div>
+  </div>
+  <div class="ek-note ek-note--green">Проверка: <span class="code-chip">anya</span> подписывается на <span class="code-chip">borya</span> → «Мои подписки» — только посты <span class="code-chip">borya</span>. «✅ Отписаться» — и лента подписок пуста. Себя в списке одноклассников нет.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К4 и К1, около 10 минут вместе с шагами публикации. Её делают те, у кого правка 3 заработала раньше 44-й минуты: как только первый напишет об этом в чат группы, пришлите туда этот промпт и файл publikaciya.txt (пункт 4 подготовки). Сразу за ними отправьте отдельным сообщением подпись: «Выше — правка 5, публикация, только для тех, у кого работает правка 3. Остальные продолжают свою правку». Отдельным — чтобы подпись не скопировали в DeepSeek вместе с промптом. Правку 4 они сделают вместе со всеми после публикации или дома; новую версию app.py на GitHub можно загрузить позже. Всей группе слайды 30–31 покажите на 48-й минуте, около минуты на оба: что делает правка 5, как соцсеть попадает в интернет и что промпт и шаги есть в lesson22-dz.txt. Кто не успел — публикует дома, это ДЗ 1. Промпт — в тот же чат DeepSeek. Три идеи правки. Первая — ключ. В облаке файла .env нет: ключ лежит в Secrets — в настройках приложения на Streamlit Cloud, как на уроке 10. Streamlit сам делает строки из Secrets переменными окружения, поэтому прежний os.getenv найдёт ключ и там. А на всякий случай — вторая попытка через st.secrets, как на уроке 10. На вашем компьютере файла секретов нет: st.secrets ответит ошибкой, except её поймает, и всё работает как раньше. Вторая — общий лимит. Предохранитель вкладки помнит только свою вкладку: открыл новую — снова 10 нажатий. По публичной ссылке так может любой, а каждое нажатие может стоить запроса со школьного ключа. Поэтому появляется второй счётчик — в базе, одной на всех посетителей: таблица ai_calls, по строке на каждое нажатие, а COUNT считает сегодняшние. 100 за день на всю соцсеть — и AI отдыхает до завтра, а соцсеть работает дальше. Та же мысль, что в квизе 1: правило держит база, а не вкладка. Третья — честность. Подпись под заголовком видят все, кто откроет ссылку: соцсеть учебная, данные временные, пароль — только учебный. Почему временные. Streamlit не обещает хранить файлы, которые программа создала в облаке, и может удалить их в любой момент. По опыту пользователей, после перезапуска приложения остаются только файлы из репозитория, а classnet.db и avatars мы туда не кладём: в базе хеши паролей одноклассников. Значит, аккаунты, посты, аватарки и сам счётчик могут пропасть. Чинить ничего не нужно: при запуске init_db создаст пустые таблицы, папку avatars программа создаёт перед каждой картинкой, а пути к базе и к папке считаются от __file__ — в облаке база и папка лягут рядом с app.py, как дома. Чтобы данные жили вечно, нужна настоящая база на отдельном сервисе — это следующий уровень, а для класса хватит временной. И ещё. В облаке код работает на сервере Streamlit, поэтому и картинку у Pollinations просит сервер — с общих адресов, через которые выходят в интернет многие приложения облака. Лимит «одна картинка в 45 секунд с одного адреса» там общий, и запасная аватарка будет выпадать часто: это не поломка, а квиз 2. Время постов в облаке — по часам сервера, а серверы Streamlit Cloud в США, поэтому оно может не совпадать с вашим.">
+<div class="sl-body" style="gap:10px">
+    <div>
+      <div class="q-label">Правка 5 · публикация · для успевающих</div>
+      <h2>Соцсеть <span class="acc">по ссылке</span> — для всего класса</h2>
+    </div>
+    <p style="font-size:17px;line-height:1.4;margin:0">Для тех, у кого работает правка 3. В облаке ключ лежит в Secrets, ссылку откроет любой, а база там временная — правка готовит к этому код.</p>
+    <div class="prompt-card prompt-card--copy" style="margin-top:12px;padding:16px 24px 14px">
+      <span class="pc-tag">→ В тот же чат</span>
+      <div class="pc-text" style="font-size:17px;line-height:1.45;margin-top:4px;font-variant-ligatures:none">Подготовь соцсеть к публикации на Streamlit Community Cloud: там ключ лежит не в .env, а в Secrets, и ссылку может открыть любой.
+- Сразу после строки KEY = os.getenv("DEEPSEEK_KEY"): если KEY пустой — try: KEY = st.secrets["DEEPSEEK_KEY"]; except Exception: KEY = None
+- Рядом с LIMIT: DAY_LIMIT = 100. В init_db последним вызовом change: "CREATE TABLE IF NOT EXISTS ai_calls (id INTEGER PRIMARY KEY, day TEXT NOT NULL)"
+- can_spend(): проверка вкладки остаётся первой. Потом day = now()[:10]; used = query("SELECT COUNT(*) AS n FROM ai_calls WHERE day = ?", (day,))[0]["n"]; used &gt;= DAY_LIMIT — st.warning("Общий лимит AI на сегодня исчерпан — попробуйте завтра") и верни False. Иначе change("INSERT INTO ai_calls (day) VALUES (?)", (day,)), st.session_state.calls += 1 и верни True
+- Сразу под st.title: st.caption("Учебная соцсеть класса: аккаунты, посты и аватарки временные и могут пропасть — тогда зарегистрируйтесь заново. Пароль — только учебный")
+Остальной код не меняй. Верни весь файл.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Шаги — те же, что в файле publikaciya.txt: успевающие идут по нему, остальная группа видит слайд на 48-й минуте. Аккаунты GitHub и Streamlit Cloud — с урока 10. У кого их нет или кто на share.streamlit.io ещё ни разу не входил, тот начинает с блока «Первый раз?»: он первый в publikaciya.txt, его текст — в конце этой заметки. Кто опережает, но аккаунтов у него нет, может завести их на уроке; не успевает — публикует дома. Перед шагом 1 — проверка, она вторая в publikaciya.txt: «Перед публикацией. Замените весь код classnet/app.py ответом DeepSeek на правку 5, сохраните, обновите страницу и войдите снова. Под заголовком — подпись „Учебная соцсеть класса: аккаунты, посты и аватарки временные…“, а лента, аватарки, лайки и комментарии работают как раньше — тогда публикуйте. Подписи нет или на странице красная ошибка — сначала почините правку 5 в том же чате DeepSeek: сломанный код в облаке тоже не заработает». Файл примерно в 450 строк, перегенерированный целиком, может прийти с NameError, а разбираться с ним проще на компьютере, чем в облаке. Шаг 1: пять строк — список пакетов, которые облако поставит само; дома они у вас уже стоят. Файл кладём рядом с app.py: облако ищет его сначала в папке приложения. Шаг 2: плюс в правом верхнем углу GitHub → New repository. Имя — латиницей, например classnet. Видимость — Public: из закрытого репозитория одноклассники приложение не откроют, а открытый виден всем — поэтому загружаем в него только два файла. Add README включите: тогда в репозитории сразу есть файл, а над списком файлов — кнопка Add file, как в документации GitHub. Как загружать файлы в совсем пустой репозиторий, документация не описывает. Файл README.md GitHub сделает сам — пусть лежит. Шаг 3: Add file → Upload files. Файлы можно перетащить в окно браузера или нажать choose your files. Добавьте только app.py и requirements.txt из classnet. Папку classnet целиком не перетаскивайте: документация GitHub не пишет, учитывает ли загрузка через сайт .gitignore, — значит, вместе с папкой могут уйти .env с ключом школы, classnet.db с хешами паролей одноклассников и avatars. В поле Commit message можно коротко написать, что загрузили. Ниже GitHub спрашивает, куда сохранить файлы: в текущую ветку или в новую. Оставьте текущую. Кнопку Propose changes документация GitHub описывает для новой ветки: увидели на кнопке эти слова — проверьте, что выбрана текущая. Как называется кнопка при текущей ветке, документация на странице загрузки не пишет — посмотрите на своей копии (пункт 1 подготовки, слайд 2). После загрузки на странице репозитория должны быть README.md, app.py и requirements.txt. Если ученик увидел в списке .env, пусть сразу напишет вам: ключ из публичного репозитория считайте утёкшим и сообщите школе, чтобы его заменили. Шаг 4: щёлкните app.py в репозитории и скопируйте адрес из адресной строки браузера. Он такого вида: github.com/логин/classnet/blob/ветка/app.py. По этой ссылке на файл Streamlit найдёт репозиторий и файл. Вход на share.streamlit.io — тот же, что на уроке 10; кто входит впервые, сначала проходит блок «Первый раз?». Если Streamlit не видит репозиторий, проверьте, подключён ли GitHub: «Workspaces» в левом верхнем углу → «Connect GitHub account» → «Authorize streamlit». Если адрес не приняли — вместо Paste GitHub URL заполните поля repository, branch и file path: репозиторий classnet, ветка — слово в адресе сразу после blob/, файл — app.py. Шаг 5: версию Python в Advanced settings не меняйте — по умолчанию стоит подходящая, а у созданного приложения её уже не сменить. Ключ. Перед этим шагом выключите демонстрацию экрана — и ученик, и вы. Ученик открывает .env в VS Code и копирует то, что после знака равно. В .env ключ записан без кавычек, а в Secrets — в кавычках: формат другой. Имя — ровно DEEPSEEK_KEY. Опечатка в имени приложение не уронит: оно заработает без запасного AI, и при неудачной картинке появится «…AI выключен…». Тогда на share.streamlit.io: три точки рядом с приложением → Settings → вкладка Secrets, исправьте строку и нажмите Save. Перезапустится ли при этом приложение и сохранятся ли аккаунты, документация не пишет — считайте, что данные могут пропасть. Ключ не вставляйте ни в чат группы, ни в чат DeepSeek. Последняя кнопка: в документации Streamlit сказано, что после Save приложение начинает публиковаться, а в другом месте — Save, потом Deploy; на живом экране это не сверено. Началась сборка — Deploy не ищите. Сверьте это заранее на своей копии (пункт 1 подготовки). Шаг 6: сколько собирается приложение, заранее неизвестно — пока ждут, пусть делают правку 4. Адрес можно было задать в поле App URL, но и тот, что дал Streamlit, подходит. База в облаке новая и пустая: аккаунты с компьютера туда не переезжают, все регистрируются заново. Ссылку на готовую соцсеть — в чат группы: она пригодится для демо слайда 36. Ссылка публичная: открыть приложение может любой, у кого она есть. Поэтому ссылку — только в чат группы и своим, в открытые места её не выкладываем. Без посетителей 12 часов приложение засыпает; кто откроет ссылку, разбудит его кнопкой «Yes, get this app back up!» и немного подождёт. Новая версия app.py, например после правки 4: загрузите её в тот же репозиторий тем же путём, Add file → Upload files, и откройте app.py на GitHub — там должен быть новый код, после правки 4 в нём есть follows. Заменяет ли загрузка файл с тем же именем, документация GitHub не пишет: это вы проверили на своей копии (пункт 1 подготовки). Новую версию из GitHub приложение подхватит само, а аккаунты и посты при этом могут пропасть. Если новая версия зовёт новый пакет — например, plotly для графиков, — допишите его строкой в requirements.txt и загрузите этот файл тем же путём, иначе в облаке будет ModuleNotFoundError: облако ставит только пакеты из requirements.txt. Когда удалить приложение. Первый случай — соцсеть больше не нужна: свои попробовали её по заданию 1 ДЗ, а вы записали, что сломалось. Второй — сразу, если в соцсети чужой неподходящий пост, а его автор не удаляет. В нашей соцсети чужой пост не удалит никто, кроме его автора, — даже владелец, — а вот приложение целиком владелец удалить может. Путь: share.streamlit.io → три точки рядом с приложением → Delete → строка подтверждения, которую покажет экран, → Delete. Reboot для этого не годится: Streamlit не обещает, что перезапуск сотрёт базу. Нет приложения — нет и запросов с ключом школы. Понадобится снова — повторите шаги 4–6: репозиторий на GitHub остался, а база в новом приложении будет пустой. Оба пункта есть в конце publikaciya.txt. Публикация не получилась — не страшно: обязательный результат урока — соцсеть на компьютере, публикацию можно доделать дома. Ошибки облака — слайд 34. Блок «Первый раз?» — первый в publikaciya.txt, на «вы», текст такой. «Первый раз? Нет аккаунтов GitHub и Streamlit Cloud с урока 10 или на share.streamlit.io вы ещё не входили — начните отсюда. Нужна своя почта, в которую вы можете зайти: на неё придёт письмо от GitHub, а потом по ней же Streamlit заведёт ваш аккаунт. Одноразовая почта не подойдёт. Своей почты нет — публикацию пропустите: в задании 1 семья регистрируется в соцсети на вашем компьютере. Откройте github.com/signup и следуйте подсказкам на экране: понадобятся почта, пароль и имя пользователя. Имя пользователя — латинские буквы, цифры и дефис, без пробелов; дефис не в начале и не в конце. Занято — добавьте цифру. Имя видно всем и по умолчанию попадёт в ссылку на приложение: не пишите в нём фамилию и школу. Пароль — от 8 символов, среди них цифра и строчная буква, или от 15 любых. Запомните его и никому не присылайте. При регистрации GitHub попросит подтвердить почту: откройте письмо от GitHub и сделайте то, что в нём написано. Не откладывайте — подтвердите почту до публикации. Письма нет — загляните в „Спам“. Не нашли — на GitHub откройте Settings → Emails и нажмите „Resend verification email“: придёт письмо со ссылкой, она действует 24 часа. Сайт пишет „This email can't be used“ — возьмите другую почту. Пишет „We couldn't create your account“ — откройте сайт в другом браузере или отключите расширения браузера и повторите попытку позже. Первый вход в Streamlit Cloud: share.streamlit.io → „Continue to sign-in“ → „Continue with GitHub“ → войдите в GitHub и подтвердите запрос → в форме аккаунта „I accept“. Потом подключите GitHub: „Workspaces“ в левом верхнем углу → „Connect GitHub account“ → „Authorize streamlit“. Без этого Streamlit не увидит ваш репозиторий classnet».">
+<div class="sl-body" style="gap:10px;padding-top:44px;padding-bottom:50px">
+    <div>
+      <div class="q-label">Правка 5 · публикация · шаги</div>
+      <h2>Два файла на GitHub — <span class="acc">ссылка</span> от Streamlit</h2>
+    </div>
+    <ol class="steps steps--tight" style="gap:6px">
+      <li style="padding:11px 18px;font-size:18px;line-height:1.35"><span>В <span class="code-chip">classnet</span> создайте <span class="code-chip">requirements.txt</span> — пять строк: <span class="code-chip">streamlit</span>, <span class="code-chip">requests</span>, <span class="code-chip">bcrypt</span>, <span class="code-chip">openai</span>, <span class="code-chip">python-dotenv</span></span></li>
+      <li style="padding:11px 18px;font-size:18px;line-height:1.35"><span>На GitHub: «+» вверху справа → «New repository» → имя <span class="code-chip">classnet</span>, «Public», включите «Add README» → «Create repository»</span></li>
+      <li style="padding:11px 18px;font-size:18px;line-height:1.35"><span>«Add file» → «Upload files» → только <span class="code-chip">app.py</span> и <span class="code-chip">requirements.txt</span> → внизу оставьте текущую ветку и подтвердите</span></li>
+      <li style="padding:11px 18px;font-size:18px;line-height:1.35"><span>Откройте на GitHub <span class="code-chip">app.py</span> и скопируйте адрес. На share.streamlit.io: «Create app» → «Yup, I have an app» → «Paste GitHub URL» — вставьте</span></li>
+      <li style="padding:11px 18px;font-size:18px;line-height:1.35"><span>«Advanced settings» → «Secrets»: <span class="code-chip">DEEPSEEK_KEY = "ключ"</span>, ключ из <span class="code-chip">.env</span> — в кавычках. «Save», потом «Deploy», если есть такая кнопка</span></li>
+      <li style="padding:11px 18px;font-size:18px;line-height:1.35"><span>Откройте свой адрес <span class="code-chip">https://….streamlit.app</span>: база там пустая — зарегистрируйтесь заново</span></li>
+    </ol>
+    <div class="ek-note ek-note--red" style="font-size:18px;line-height:1.4;padding:12px 20px">Репозиторий публичный: загружайте только <span class="code-chip">app.py</span> и <span class="code-chip">requirements.txt</span>, папку целиком не перетаскивайте. <span class="code-chip">.env</span> с ключом школы, <span class="code-chip">classnet.db</span> с хешами паролей и <span class="code-chip">avatars</span> не выбирайте никогда.</div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Вопрос на К2. Дайте 30 секунд и попросите ответить в чат группы одним числом. Будут ответы 2, 1 и 0 — разберите по шагам. Первая вкладка добавила строку в likes: лайк один. Вторая вкладка показывает старую картинку, но нажатие идёт в ту же базу. INSERT упирается в UNIQUE, база отказывает, toggle_like понимает отказ как «лайк уже есть» и удаляет строку. Итог — 0, и после перезапуска обе вкладки это покажут. Главная мысль: правило «один человек — один лайк» держит база, а не кнопка. Кнопку можно нажать откуда угодно, а вторую такую же строку база не пустит никогда. Кто хочет — проверьте вживую под первым постом anya: третья вкладка, вход как borya.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Проверка · вопрос 1</div>
+      <h2>Два клика <span class="acc">из двух вкладок</span></h2>
+    </div>
+    <div class="quiz-box" style="margin-top:10px">
+      <span class="q-num">Вопрос 1</span>
+      <p class="q-text" style="font-size:30px;line-height:1.45">Боря открыл соцсеть в двух вкладках и в обеих вошёл как <span class="code-chip">borya</span>. В первой нажал 🤍 под постом Ани — стало ❤️ 1. Во второй вкладке страница не обновлялась, там всё ещё 🤍 0, и он нажал и там. Сколько лайков у поста теперь — и почему не два?</p>
+      <div class="quiz-answer">
+        <button class="quiz-btn" type="button">Показать ответ</button>
+        <div class="quiz-reveal" style="font-size:22px;line-height:1.45">
+          <p>Ноль. Во второй вкладке программа попробовала добавить строку «borya — пост Ани», но такая уже есть: <span class="code-chip" style="font-size:1em;white-space:normal;overflow-wrap:anywhere">UNIQUE (user_id, post_id)</span> не пустил вторую. Программа поймала <span class="code-chip" style="font-size:1em">IntegrityError</span> и сняла лайк. Двух лайков от одного человека не бывает: база помнит, что было на самом деле, а не что нарисовано во вкладке.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Вопрос на К3 и К4, похож на квиз 1: вкладка помнит своё, а правило держит тот, кто отвечает за всех, — там база, здесь сервис. Дайте 30 секунд и попросите ответить в чат группы одним словом: кто попросил картинку у Pollinations — «Вика» или «сервер». Правильно — сервер. Разберите путь по шагам: проверка 45 секунд во вкладке Вики пройдена, запрос ушёл с сервера Streamlit, сервис посчитал его по адресу сервера и отказал кодом 402, except поймал ошибку, False, backup_avatar, DeepSeek, проверка по спискам, UPDATE с пустым avatar_file. Главная мысль: опубликованная программа работает на сервере и в интернет ходит оттуда, а не с компьютера посетителя. С тех же общих адресов картинки просят и другие приложения Streamlit Cloud, поэтому в облаке кружок может выпасть, даже если до Вики в этой соцсети никто не рисовал. Насколько часто, сервис не пишет: это вывод из того, что лимит считается по адресу. Дома то же было на правке 1: две вкладки на одном компьютере — один адрес; кто нарисовал аватарку borya сразу после anya, скорее всего, видел это вживую. Вживую квиз не повторяйте, разбирайте по описанию. Сервис иногда отвечает 503 — сам пишет, что сейчас на пределе, — путь в программе тот же: except, False, запасная аватарка. И каждая запасная аватарка — запрос со школьного ключа: поэтому в правке 5 общий лимит на всю соцсеть. Дополнительный вопрос: а если и DeepSeek в запасном пути ответит {«emoji»: «💀», «color»: «чёрный»}? 💀 нет в EMOJIS, чёрного нет в COLORS, pick_avatar вернёт None, Вика увидит «Картинка не получилась, а AI ответил не по правилам…», а в базу ничего не запишется. Это та же привычка, что в уроке 18: чужой ввод — и пользователя, и модели — программа проверяет сама.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Проверка · вопрос 2</div>
+      <h2>Вместо картинки <span class="acc">кружок</span>: почему?</h2>
+    </div>
+    <div class="quiz-box" style="margin-top:10px">
+      <span class="q-num">Вопрос 2</span>
+      <p class="q-text" style="font-size:26px;line-height:1.4">Аня опубликовала соцсеть класса. Боря и Вика открыли ссылку — каждый у себя дома. Боря нарисовал аватарку, через 10 секунд Вика нажала «🎨 Нарисовать». Предупреждения про 45 секунд у неё не было, но вместо картинки — эмодзи-кружок. Интернет-адреса у Бори и Вики разные. Почему сервис отказал? И откуда кружок?</p>
+      <div class="quiz-answer">
+        <button class="quiz-btn" type="button">Показать ответ</button>
+        <div class="quiz-reveal" style="font-size:20px;line-height:1.4">
+          <p>Pollinations видит не дом Вики, а сервер Streamlit: код опубликованной соцсети работает там, и картинку просит он — с общих адресов облака, как и для Бори. Вкладка Вики ещё ничего не рисовала, поэтому предупреждения нет. Сервис ответил <span class="code-chip" style="font-size:1em">402</span>, <span class="code-chip" style="font-size:1em">raise_for_status</span> превратил ответ в ошибку, <span class="code-chip" style="font-size:1em">draw_avatar</span> вернул <span class="code-chip" style="font-size:1em">False</span> — и сработал запасной путь: DeepSeek выбрал эмодзи и цвет из наших списков, программа проверила их и нарисовала кружок.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пройдитесь сверху вниз. IntegrityError на втором клике: INSERT упёрся в UNIQUE, а перехвата нет — программа упала вместо того, чтобы снять лайк. IndexError в show_avatar сразу после правки 1: show_avatar просит у строки столбцы аватарки, а их нет. Причин две, и различает их красная панель: в ней видна строка кода, откуда вызвали show_avatar. Если там show_avatar(r, 48) — столбцов нет в строке ленты: в FEED_SQL их не дописали. Попросите DeepSeek сверить FEED_SQL с промптом правки 1. Если там show_avatar(me, 96) — столбцов нет в самой таблице users, и FEED_SQL тут ни при чём: такая ошибка бывает и при верном FEED_SQL. Пусть ученик нажмёт в app.py Ctrl+F (на Mac — Cmd+F) и поищет avatar_file в строке CREATE TABLE users. Нет его там — DeepSeek потерял столбцы ещё в каркасе: попросите в том же чате «Верни CREATE TABLE users точно как в моём промпте каркаса. Верни весь файл» и замените код. Есть — таблицу users в classnet.db создала прошлая версия файла, без этих столбцов, а CREATE TABLE IF NOT EXISTS готовую таблицу не меняет. В обоих случаях дальше одинаково: остановить Streamlit (Ctrl+C), в проводнике переименовать classnet.db в classnet_old.db — не удалять, — запустить снова и завести anya и borya заново. Текста no such column на странице в этом случае не будет. Картинка нарисована, а вместо неё кружок: картинка лежит в avatars, имя файла — в users, но show_avatar не смотрит avatar_file. Пусть DeepSeek сверит show_avatar с тем же промптом. Аватарка текстом или пустое место — DeepSeek вывел SVG через st.markdown, st.write или st.text, а нужен st.image. Красная ошибка Error opening, а в ней код SVG, — Streamlit не узнал в строке картинку и принял её за имя файла. Картинкой он считает строку, которая начинается с <svg: перед ним допустим один пробел или один перенос, не больше. А DeepSeek, например, записал строку в тройных кавычках: перенос строки, отступ и только потом <svg. Попросите вернуть avatar_svg точно как в промпте правки 1. Атрибут xmlns тут ни при чём: если его нет, Streamlit допишет его сам. Картинка нарисована, но совсем не про описание — например, машина вместо совы: скорее всего, до сервиса дошёл русский текст, а его Pollinations не понимает. Проверьте, не перевёл ли DeepSeek шаблон в draw_avatar на русский и не убрал ли проверку русских букв. Попросите сверить draw_avatar с промптом разминки, а обработчик кнопки «Нарисовать» — с промптом правки 1. Изменения со следующего клика: без st.rerun страница дорисовалась со старыми данными. Одинаковые числа лайков: подзапрос без условия считает все лайки базы, а не лайки этого поста. «Мои подписки» показывает всех — в запросе ленты подписок потеряли условие WHERE … IN: попросите сверить его с промптом правки 4. Облако — у тех, кто публиковал. ModuleNotFoundError: облако ставит только пакеты из requirements.txt; файла нет рядом с app.py в репозитории или в нём не хватает строки — пакета нет. Исправьте файл, загрузите его на GitHub снова, как в шаге 3 слайда 31, и откройте requirements.txt в репозитории: в нём должны быть все пять строк. Новую версию из GitHub приложение подхватит само. Ошибка не ушла — перезапустите приложение: на share.streamlit.io три точки рядом с приложением → Reboot → в окне подтверждения Reboot; перезапуск нужен в том числе для того, чтобы собрать приложение заново. Опубликовалось, но при неудачной картинке «…AI выключен…» — ключ не дошёл: в Secrets опечатка в имени, нет кавычек или строку не сохранили. Исправьте строку в Settings → Secrets и нажмите Save, путь — в заметке слайда 31. Аккаунты и посты пропали — приложение перезапустилось: база в облаке временная, зарегистрируйтесь заново. Посетитель видит «😦 Oh no.» — приложению не хватило ресурсов облака. Автор, войдя в свой аккаунт, видит кнопку Manage app: меню → Reboot app → Reboot. Перезапуск занимает несколько минут, посетители в это время видят «Your app is in the oven», а аккаунты и посты при этом могут пропасть. Приложение спит — кнопка «Yes, get this app back up!» и немного подождать. Ошибка 401 или 402 от DeepSeek — ключ или счёт школы: картинки при этом рисуются, нет только запасного пути, запишите себе и сообщите школе. Одинаковый key: кнопок и форм на странице много, и в каждом key должен быть номер поста или пользователя. Если после правки 3 пришла TypeError про неожиданный аргумент key у expander, значит, у ученика стоит более ранняя версия Streamlit, чем та, где у expander появился key: попросите DeepSeek убрать key у expander. Если пришла IndexError в строке me = query(…) — базу переименовали, пока приложение работало, и вкладка помнит вход из старой базы. Обновите страницу (F5) и зарегистрируйтесь заново: в новой базе прежних аккаунтов нет, и вход со старым паролем ответит «Неверный логин или пароль». IndexError в show_avatar так не лечится: это FEED_SQL или таблица users, см. выше. NameError после правки обычно значит, что DeepSeek заменил кусок файла фразой вроде «остальной код без изменений» или потерял строку, например импорт. Лечится так же, как на слайде 20: пусть ученик вставит текст ошибки в тот же чат и допишет под ним «Верни весь файл, без пропусков». Если правка сломала файл и за 2 минуты не чинится — пришлите в чат группы копию этапа, как в заметке слайда 2. Непонятную ошибку целиком — в тот же чат DeepSeek.">
+<div class="sl-body" style="gap:6px;padding-top:44px;padding-bottom:48px">
+    <div>
+      <div class="q-label">Отладка</div>
+      <h2>Почему соцсеть <span class="acc">капризничает</span></h2>
+    </div>
+    <div class="kv" style="margin-top:0">
+      <div class="kv-row" style="grid-template-columns:340px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25">Второй клик по ❤️ — красная <span class="code-chip">IntegrityError</span></div><div class="v" style="font-size:18px;line-height:1.3">В <span class="code-chip">toggle_like</span> нет <span class="code-chip">except sqlite3.IntegrityError</span>. Сверьте с промптом правки 2.</div></div>
+      <div class="kv-row" style="grid-template-columns:340px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25">Красная <span class="code-chip">IndexError</span> в <span class="code-chip">show_avatar</span></div><div class="v" style="font-size:18px;line-height:1.3">Нет столбцов аватарки. В ошибке <span class="code-chip">show_avatar(r, 48)</span> — сверьте <span class="code-chip">FEED_SQL</span> с промптом правки 1. <span class="code-chip">show_avatar(me, 96)</span> — их нет в <span class="code-chip">users</span>: сверьте <span class="code-chip">init_db</span> с промптом каркаса и переименуйте <span class="code-chip">classnet.db</span>.</div></div>
+      <div class="kv-row" style="grid-template-columns:340px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25">«🎨 Аватарка нарисована», а вместо картинки кружок</div><div class="v" style="font-size:18px;line-height:1.3"><span class="code-chip">show_avatar</span> не проверяет <span class="code-chip">avatar_file</span>.</div></div>
+      <div class="kv-row" style="grid-template-columns:340px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25">Аватарка текстом <span class="code-chip">&lt;svg…</span>, пустое место или красная ошибка <span class="code-chip">Error opening</span></div><div class="v" style="font-size:18px;line-height:1.3">SVG выводят не через <span class="code-chip">st.image</span>, или перед <span class="code-chip">&lt;svg</span> стоят перенос строки и отступ. Сверьте <span class="code-chip">avatar_svg</span> с промптом правки 1.</div></div>
+      <div class="kv-row" style="grid-template-columns:340px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25"><span class="code-chip">ModuleNotFoundError</span> на Streamlit Cloud</div><div class="v" style="font-size:18px;line-height:1.3">Пакета нет в <span class="code-chip">requirements.txt</span> или файл не загружен на GitHub. Сверьте пять строк и загрузите файл снова.</div></div>
+    </div>
+    <div class="ek-note" style="font-size:17px;line-height:1.4;padding:10px 18px">У всех постов одинаковое число лайков — в подзапросе нет <span class="code-chip">WHERE likes.post_id = posts.id</span>. Изменилось только со следующим кликом — после <span class="code-chip">toggle_…</span> нет <span class="code-chip">st.rerun()</span>. Ошибка про одинаковый <span class="code-chip">key</span> — в нём нет номера поста или пользователя. <span class="code-chip">NameError</span> после правки — файл пришёл не целиком. Вставьте ошибку в тот же чат и допишите: «Верни весь файл, без пропусков».</div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пять привычек урока — дайте сделать скриншот слайда. Первая — про базу: лайк, комментарий и подписка — отдельные строки со ссылками на людей и посты, а правила «только один раз» живут в таблицах, а не в кнопках; программа ловит IntegrityError. Вторая — продолжение урока 21: читать могут все, менять — только автор, номер автора — только из сессии. Третья — главная привычка модулей 4 и 5: что бы ни ответила модель, программа берёт только своё. К ней сегодня добавилась ещё одна: внешний сервис может не ответить, поэтому запасной путь готовят заранее, а не когда всё сломалось. Четвёртая — про людей: соцсеть класса — это ваши одноклассники, и их данные берегут так же, как свои. Описание аватарки уходит в сервис и остаётся внутри файла картинки — поэтому в нём нет имён. Пятая — про публикацию, как на уроке 10: в публичный репозиторий попадает только код, ключ живёт в .env и в Secrets, а база в облаке временная — честно скажите об этом тем, кому даёте ссылку.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Запомните</div>
+      <h2>Привычки <span class="acc">создателя соцсети</span></h2>
+    </div>
+    <div class="kv" style="margin-top:8px">
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">01 · Связи и правила — в базе</div><div class="v" style="font-size:20px;line-height:1.45">Лайк, комментарий, подписка — строки со ссылками; «только один раз» держат <span class="code-chip">UNIQUE</span> и <span class="code-chip">CHECK</span>.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">02 · Читать — всем, менять — автору</div><div class="v" style="font-size:20px;line-height:1.45">В <span class="code-chip">DELETE</span> всегда <span class="code-chip">AND user_id = ?</span>, а <span class="code-chip">user_id</span> — из сессии.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">03 · Модель предлагает — программа решает</div><div class="v" style="font-size:20px;line-height:1.45">Эмодзи и цвета — только из своих списков.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">04 · Ник, а не имя</div><div class="v" style="font-size:20px;line-height:1.45">Никаких фамилий, телефонов, адресов и реальных людей в постах и аватарках.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">05 · В облако — только код</div><div class="v" style="font-size:20px;line-height:1.45">На GitHub — <span class="code-chip">app.py</span> и <span class="code-chip">requirements.txt</span>, ключ — в <span class="code-chip">.env</span> и Secrets. База в облаке временная.</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Демо около 4 минут: начните на 53-й минуте и закончите не позже 57-й — на слайде 37 нужно время, чтобы каждый сохранил файлы ДЗ. Сначала спросите в чате группы, у кого соцсеть уже открывается по ссылке. Есть — это главный вариант, автор — он. Остановите свою демонстрацию, чтобы автор включил свою, а после демо снова покажите слайды. Автор показывает не весь экран, а только окно браузера с опубликованной соцсетью: так .env, терминал и Secrets в кадр не попадают. До ссылки напомните правила слайда 19: ник — не настоящее имя; пароль — только учебный, его придумывают сами и вслух не называют; никаких телефонов и адресов; не смеёмся над людьми. В опубликованной соцсети вы не остановите текст до публикации, а удалить пост может только его автор; владелец соцсети может удалить лишь всё приложение целиком. Поэтому правила — до ссылки. Автор публикует новый пост, например «добро пожаловать в соцсеть класса!», и присылает ссылку в чат группы. Двое-трое одноклассников, кто готов, открывают её в своём браузере, регистрируются и входят, описывают аватарку по-английски и нажимают «🎨 Нарисовать», публикуют пост, ставят ❤️ под новым постом автора и пишут под ним комментарий. Описание по-русски программа не пропустит: кто не знает слов, пусть напишет в чат группы по-русски, а вы ответите 3–6 простыми английскими словами. Аватарки в облаке, скорее всего, выйдут запасными — эмодзи-кружками: это квиз 2, а не поломка. Остальные смотрят на экран автора и пишут в чат группы, что видят. Лента у автора обновляется после любого его действия — например, ❤️ под постом одноклассника. Все видят: под постом автора растут лайки и «💬 Комментарии». С правкой 4 — в сайдбаре автора новые одноклассники, «➕ Подписаться» и лента «Мои подписки». Неподходящий пост — попросите его автора сразу удалить пост кнопкой 🗑. Автор поста не удаляет или уже вышел из звонка — попросите автора соцсети сразу удалить приложение, а если это ваша копия, удалите её сами: share.streamlit.io → три точки рядом с приложением → Delete → строка подтверждения, которую покажет экран, → Delete. Демо закончите на своей копии или по видеосвязи, как ниже. Это и есть К4: соцсеть открыта по ссылке, и одноклассники пользуются ею со своих компьютеров. Опубликованной у учеников нет — пришлите в чат группы ссылку на свою копию из подготовки (пункт 1, слайд 2) и проведите то же на своём экране: одноклассники регистрируются у вас. Облако не открывается или своей копии нет — запасной вариант по видеосвязи. Автор — тот, кого вы наметили на правке 3 (пункт 6 подготовки, слайд 2); не наметили — попросите тех, у кого готовы правки 1–3, ответить «+» в чат группы. Он показывает только окно браузера с соцсетью на своём компьютере. Во вкладке 1 автор — anya, у неё аватарка. Первым делом автор публикует от anya новый пост, например «добро пожаловать в соцсеть класса!»: под ним 0 лайков и 0 комментариев. Под первым постом anya уже могут быть лайки и комментарии с урока, а на новом всё видно с нуля. Одноклассник 1 диктует голосом или пишет в чат группы четыре вещи: ник латиницей, от 3 до 20 знаков, не настоящее имя; описание аватарки по-английски, без имён и реальных людей; короткий пост; комментарий к новому посту anya. Описание по-русски программа автора не пропустит, поэтому, если одноклассник не знает слов, пусть скажет по-русски, а вы переведёте его в 3–6 простых английских слов. Вы слушаете и останавливаете неподходящее до того, как автор его введёт. Автор открывает новую вкладку с тем же адресом, регистрирует ник со своим учебным паролем, который придумывает сам и вслух не называет, входит, рисует аватарку по описанию — «🎨 Нарисовать», до минуты ожидания, — публикует пост, ставит ❤️ под новым постом anya и пишет под ним комментарий. Пока сервис рисует, пусть одноклассник 1 расскажет, что он описал. Потом автор возвращается во вкладку 1. С правкой 4: в сайдбаре новый одноклассник со своей аватаркой — «➕ Подписаться», переключить ленту на «Мои подписки» — там его пост, потом вернуть «Все». Без правки 4 — поставить ❤️ под постом одноклассника: страница перечитает базу. Все видят: под новым постом anya — 1 лайк и «💬 Комментарии (1)». Время есть — так же одноклассник 2 в ещё одной вкладке. Между картинками двух одноклассников — не меньше 45 секунд: сервис считает по интернет-адресу автора, а не по вкладкам. Регистрация и вход второго одноклассника как раз занимают это время. Картинка не получилась — у одноклассника запасная аватарка от DeepSeek, а без ключа у автора — аватарка по нику; демо от этого не страдает. Остальные пишут в чат группы, что видят на каждом шаге. Демонстрация у автора не включилась — второго не ищите: проведите то же самое на своём экране в lesson-22-demo, а ник, описание и тексты пусть продиктует автор. В этом варианте одноклассники попадают в соцсеть автора через его руки и демонстрацию экрана, а по ссылке — после ДЗ 1. У кого чего-то нет — по чек-листу видно, что доделать дома: промпты правок и шаги публикации будут в lesson22-dz.txt, его вы пришлёте на следующем слайде.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Чек-лист</div>
+      <h2>Что должно быть к <span class="acc">53-й минуте</span></h2>
+    </div>
+    <div class="grid-2">
+      <div class="info-card" style="padding:20px 26px;font-size:19px">
+        <h3 style="font-size:24px;margin-bottom:12px;color:var(--ek-green-deep)">Обязательно · на компьютере</h3>
+        <ul class="clean" style="gap:12px;font-size:19px">
+          <li style="font-size:19px"><span><span class="code-chip">avatar.py</span>: картинка по описанию и запасная</span></li>
+          <li style="font-size:19px"><span>Общая лента: посты всех, удалить — только свой</span></li>
+          <li style="font-size:19px"><span>AI-аватарка у каждого: картинка или запасной кружок</span></li>
+          <li style="font-size:19px"><span>❤️ ставится и снимается, второй лайк не накрутить</span></li>
+          <li style="font-size:19px"><span>Комментарии под постами</span></li>
+        </ul>
+      </div>
+      <div class="info-card" style="padding:20px 26px;font-size:19px">
+        <h3 style="font-size:24px;margin-bottom:12px;color:var(--ek-violet-deep)">Для успевающих · публикация</h3>
+        <ul class="clean" style="gap:12px;font-size:19px">
+          <li style="font-size:19px"><span><span class="code-chip">app.py</span> и <span class="code-chip">requirements.txt</span> — на GitHub</span></li>
+          <li style="font-size:19px"><span>Соцсеть на Streamlit Cloud, ключ — в Secrets</span></li>
+          <li style="font-size:19px"><span>Одноклассники зашли по ссылке и зарегистрировались сами</span></li>
+          <li style="font-size:19px"><span>Не успели — промпт и шаги в <span class="code-chip">lesson22-dz.txt</span></span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="ek-note ek-note--green" style="font-size:18px">Демо: автор опубликованной соцсети присылает ссылку в чат группы — одноклассники открывают её у себя и регистрируются сами. Опубликованной нет — одноклассник диктует автору ник, описание, пост и комментарий.</div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="ДЗ примерно на 45 минут: задание 1 стало больше — у кого-то в нём ещё аккаунты, правки 4–5 и публикация. Кто заводит аккаунты с нуля, тому понадобится больше времени: пусть начнёт с задания 1, потом сделает задание 3, а задание 2 — если останется время. Первым делом пришлите в чат группы файл lesson22-dz.txt (пункт 3 подготовки, слайд 2): после звонка чат группы пропадёт, а файла слайдов у учеников нет. В нём текст ДЗ с этого слайда, все промпты урока и шаги публикации — по ним дома доделывают то, что не успели, в том числе подписки и публикацию, а по желанию — AI-модерацию. После модерации любая ошибка AI запрещает публиковать, поэтому сразу за текстом ДЗ в файле стоит такой пункт. «Если модерация не пускает ни одного поста. Если после AI-модерации на каждый пост и комментарий приходит „Проверка не удалась“, школьный ключ сейчас не работает. Остановите приложение в терминале клавишами Ctrl+C (на Mac тоже Ctrl+C). В проводнике VS Code щёлкните правой кнопкой файл .env в папке classnet, выберите „Переименовать“ (Rename) и назовите его env_off.txt. Не удаляйте его. Снова запустите streamlit run classnet/app.py из папки lesson-22: модерация выключится, и посты будут публиковаться. Сообщите школе. Когда ключ починят, верните файлу имя .env и перезапустите приложение. Если модерация уже в опубликованной соцсети — уберите ключ из облака: на share.streamlit.io три точки рядом с приложением → Settings → вкладка Secrets, удалите строку DEEPSEEK_KEY и нажмите Save. Перезапустится ли приложение само, Streamlit не пишет, поэтому перезапустите его: три точки рядом с приложением → Reboot → в окне подтверждения Reboot. Без ключа модерация выключится, и посты будут публиковаться. Аккаунты и посты при перезапуске могут пропасть — тогда зарегистрируйтесь заново. Когда ключ починят, верните строку DEEPSEEK_KEY в Secrets тем же путём, нажмите Save и снова Reboot». На компьютере перезапуск обязателен: ключ, который приложение уже прочитало из .env, остаётся у него до остановки, а если файла нет, load_dotenv просто ничего не делает. Попросите каждого до конца звонка скачать файл, скопировать его в lesson-22 через проводник Windows или Finder и написать в чат группы «+». Тому, кто вошёл в звонок позже, пришлите файл ещё раз. Соцсеть по ссылке: публикуют по шагам из файла — тем же, что на слайде 31; кто опубликовал на уроке, просто даёт ссылку. У кого аккаунтов GitHub и Streamlit Cloud нет, тот начинает с блока «Первый раз?» в начале шагов публикации. Перед загрузкой каждый проверяет правку 5 на компьютере — это вторая часть тех же шагов. Ссылку — только своим: одноклассникам, семье или друзьям; каждый сам придумывает учебный пароль и сам его вводит; ники — не настоящие имена. Описание аватарки — по-английски и без имён: по-русски программа рисовать не станет и подскажет, что делать. В облаке аватарки, скорее всего, будут запасными — это нормально. Не получилось опубликовать — пусть ученик даст семье зарегистрироваться на своём компьютере, как на уроке, и запишет, на каком шаге публикация застряла: разберём на уроке 23. Модерация — по желанию, после правки 5 или 4: в опубликованной соцсети она особенно полезна, потому что чужой пост удалить нельзя — только всё приложение целиком. Задание 1 сделано — свои попробовали соцсеть, а итоги записаны, — приложение удаляют, чтобы ключ школы по ссылке больше не тратился: share.streamlit.io → три точки рядом с приложением → Delete → строка подтверждения, которую покажет экран, → Delete. Тем же путём владелец удаляет приложение сразу, если в соцсети чужой неподходящий пост, а его автор не удаляет. Понадобится снова — шаги 4–6 публикации заново, база будет пустой. Оба случая — в конце шагов публикации в файле. Активность: Plotly ставили в ДЗ урока 18, графики делали на уроке 19. Дома Plotly уже стоит, а облако ставит только пакеты из requirements.txt: кто загружает «Статистику» в опубликованную соцсеть, дописывает строку plotly в requirements.txt и загружает его вместе с app.py, иначе будет ModuleNotFoundError. Посты по дням — группировка по первым 10 символам времени поста, это дата. DeepSeek напишет такой запрос, если попросить. Картинка в посте: Streamlit сам пропустит файл до 200 МБ, поэтому предел 2 МБ проверяем в коде — пусть ученик попросит об этом DeepSeek. Картинку пусть показывает st.image. В опубликованной соцсети загруженные картинки так же временные, как аватарки. Это задание меняет таблицу posts. Помните урок 17: когда таблица уже создана, новый столбец сам не появится, и будет ошибка no such column. Поэтому просим DeepSeek добавить столбец, только если его ещё нет, а базу и аккаунты не удалять; перед этим — копия classnet.db в lesson-22. Разбор — на слайде 3 урока 23: картинки в постах уже есть, но они огромные, разного размера и без подписей. Мостик: хочется уменьшить, обрезать и подписать их прямо программой — это модуль 6.">
+<div class="sl-body" style="gap:8px">
+    <div>
+      <div class="q-label">Домашнее задание · около 45 минут</div>
+      <h2>Соцсеть по ссылке, <span class="acc">статистика</span> и картинки</h2>
+    </div>
+    <p style="font-size:17px;line-height:1.35;margin:0">Сохраните до конца звонка файл <span class="code-chip">lesson22-dz.txt</span> из чата группы: в нём всё ДЗ, все промпты урока и шаги публикации. Задания 2 и 3 — в чате урока DeepSeek. Перед ними скопируйте <span class="code-chip">classnet.db</span> из <span class="code-chip">classnet</span> в <span class="code-chip">lesson-22</span>.</p>
+    <div class="grid-3" style="gap:12px">
+      <div class="info-card" style="padding:14px 18px;font-size:16px">
+        <h3 style="font-size:21px;margin-bottom:6px">Соцсеть по ссылке</h3>
+        <p style="font-size:16px;line-height:1.38">Не успели на уроке — опубликуйте: промпт правки 5, шаги и регистрация аккаунтов — в файле. Ссылку дайте 2–3 своим — одноклассникам, семье или друзьям: пусть зарегистрируются сами. Не вышло опубликовать — пусть зарегистрируются на вашем компьютере. Запишите, что сломалось и чего не хватило, а потом удалите приложение.</p>
+      </div>
+      <div class="info-card" style="padding:14px 18px;font-size:16px">
+        <h3 style="font-size:21px;margin-bottom:6px">Активность</h3>
+        <p style="font-size:16px;line-height:1.38">Раздел «Статистика»: посты по дням и самые лайкаемые посты на графике Plotly, как в трекере урока 19. Обновляете опубликованную соцсеть — допишите <span class="code-chip">plotly</span> в <span class="code-chip">requirements.txt</span>.</p>
+      </div>
+      <div class="info-card" style="padding:14px 18px;font-size:16px">
+        <h3 style="font-size:21px;margin-bottom:6px">Картинка в посте</h3>
+        <p style="font-size:16px;line-height:1.38"><span class="code-chip">st.file_uploader</span>: только png и jpg, не больше 2 МБ. Файл — в папку <span class="code-chip">classnet/uploads</span>, путь — в базу. Попросите добавить столбец так, чтобы старые посты остались.</p>
+      </div>
+    </div>
+    <div class="ek-note ek-note--red" style="font-size:16px;line-height:1.4;padding:10px 18px">Фото людей без их согласия не загружаем. Пароли — только учебные, ссылка — только своим. На GitHub — только <span class="code-chip">app.py</span> и <span class="code-chip">requirements.txt</span>; <span class="code-chip">classnet.db</span>, <span class="code-chip">avatars</span> и <span class="code-chip">uploads</span> никому не пересылаем. Ключ — только в <span class="code-chip">.env</span> и Secrets; ошибка 401 или 402 — сообщите школе.</div>
+  </div>
+</section>
+
+<section class="slide slide--green"
+  data-notes="Закройте урок и модуль. Главная мысль: соцсеть — это таблицы, которые ссылаются друг на друга, а правила вроде «один лайк» и «удалять может только автор» держит база. И вторая: модель предлагает — эмодзи и цвет, — а решает программа. Напомните про ДЗ — опубликовать соцсеть и дать ссылку своим, — про файл lesson22-dz.txt и про учебные пароли. Похвалите группу: за шесть уроков от одной таблицы с книгами дошли до соцсети класса. На уроке 23 картинки в постах станут поводом научить программу их обрабатывать.">
+<div class="sl-orbit">
+    <i class="sl-ring"></i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:75px;top:20px;width:150px;height:150px;transform:rotate(-10deg)"><use href="#ek-i-trophy"/></svg>
+    <i class="sl-letter" style="left:466px;top:13px;width:78px;height:78px;--fs:36px">L</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1040px;top:15px;width:130px;height:130px;transform:rotate(12deg)"><use href="#ek-i-heart"/></svg>
+    <i class="sl-letter" style="left:68px;top:268px;width:100px;height:100px;--fs:46px">I</i>
+    <i class="sl-letter" style="left:1137px;top:327px;width:95px;height:95px;--fs:44px">K</i>
+    <i class="sl-letter" style="left:300px;top:590px;width:70px;height:70px;--fs:32px">E</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:102px;top:532px;width:125px;height:125px;transform:rotate(-15deg)"><use href="#ek-i-star"/></svg>
+    <i class="sl-letter" style="left:726px;top:613px;width:78px;height:78px;--fs:36px">S</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1045px;top:540px;width:110px;height:110px;transform:rotate(8deg)"><use href="#ek-i-gem"/></svg>
+  </div>
+  <div class="cover-center">
+    <div class="bubble">
+      <h1>До встречи<br>на уроке 23!</h1>
+      <p>Сегодня из деталей модуля собрали соцсеть класса: посты, AI-аватарки, лайки, комментарии и подписки — а кто успел, открыл её классу по ссылке. На уроке 23 начнём модуль 6 — программа научится сама обрабатывать картинки.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="notes" id="notes">
+  <div class="notes__header">Заметки преподавателя &middot; N — скрыть</div>
+  <div class="notes__body" id="notesBody">—</div>
+</div>
+
+<div class="hint"><kbd>←</kbd><kbd>→</kbd> слайды &middot; <kbd>N</kbd> заметки &middot; <kbd>F</kbd> весь экран</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="ek-i-trophy" viewBox="0 0 100 100"><path fill="currentColor" d="M24 16h52v12h8c6 0 10 4 10 10 0 15-11 25-23 27-3 5-8 9-14 10v8h14c4 0 7 3 7 7v4H22v-4c0-4 3-7 7-7h14v-8c-6-1-11-5-14-10C17 63 6 53 6 38c0-6 4-10 10-10h8V16zM24 36h-7c-2 0-4 2-4 4 0 8 5 15 12 18-1-5-1-10-1-16v-6zM76 36v6c0 6 0 11-1 16 7-3 12-10 12-18 0-2-2-4-4-4h-7z"/></symbol>
+<symbol id="ek-i-heart" viewBox="0 0 100 100"><path fill="currentColor" d="M50 88C28 72 10 56 10 38 10 24 21 14 34 14c6 0 12 3 16 8 4-5 10-8 16-8 13 0 24 10 24 24 0 18-18 34-40 50z"/></symbol>
+<symbol id="ek-i-star" viewBox="0 0 100 100"><path fill="currentColor" d="M50 8l12 27 29 3-22 20 6 29-25-15-25 15 6-29L9 38l29-3z"/></symbol>
+<symbol id="ek-i-gem" viewBox="0 0 100 100"><path fill="currentColor" d="M30 12h40l18 24-38 52L12 36zM36 20l-12 16h20zM64 20l-8 16h20zM50 22l-9 14h18zM26 44l20 30-8-30zM62 44l-8 30 20-30zM46 44h8l-4 26z"/></symbol>
+</defs></svg>
+
+<script>
+/* ============ Автомасштаб сцены ============ */
+(function(){
+  'use strict';
+  var stage = document.getElementById('deck');
+  function fit(){
+    var w = window.innerWidth, h = window.innerHeight;
+    if (!w || !h) return;
+    var s = Math.min(w / 1320, h / 780);
+    if (document.fullscreenElement) s = Math.min(w / 1280, h / 720);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+    stage.style.borderRadius = document.fullscreenElement ? '0' : '18px';
+  }
+  window.addEventListener('resize', fit);
+  document.addEventListener('fullscreenchange', fit);
+  fit();
+})();
+
+/* ============ Навигация по слайдам ============ */
+(function(){
+  'use strict';
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var total = slides.length;
+  var idx = 0;
+  document.getElementById('total').textContent = total;
+
+  var progressEl = document.getElementById('progress');
+  var currentEl = document.getElementById('current');
+  var notesPanel = document.getElementById('notes');
+  var notesBody = document.getElementById('notesBody');
+
+  slides.forEach(function(s, i){
+    if (s.classList.contains('slide--content')) s.setAttribute('data-page', i + 1);
+  });
+
+  function render(){
+    slides.forEach(function(s, i){
+      s.classList.remove('active', 'prev');
+      if (i === idx) s.classList.add('active');
+      else if (i < idx) s.classList.add('prev');
+    });
+    progressEl.style.width = ((idx + 1) / total * 100).toFixed(2) + '%';
+    currentEl.textContent = idx + 1;
+    notesBody.textContent = slides[idx].getAttribute('data-notes') || '—';
+  }
+
+  function go(n){ idx = Math.max(0, Math.min(total - 1, n)); render(); }
+  function next(){ go(idx + 1); }
+  function prev(){ go(idx - 1); }
+
+  document.addEventListener('keydown', function(e){
+    var active = document.activeElement;
+    if (active && (active.isContentEditable || active.tagName === 'TEXTAREA' || active.tagName === 'INPUT')) return;
+    switch (e.key){
+      case 'ArrowRight': case 'PageDown': case ' ':
+        e.preventDefault(); next(); break;
+      case 'ArrowLeft': case 'PageUp':
+        e.preventDefault(); prev(); break;
+      case 'Home': e.preventDefault(); go(0); break;
+      case 'End': e.preventDefault(); go(total - 1); break;
+      case 'f': case 'F': case 'а': case 'А':
+        e.preventDefault();
+        if (!document.fullscreenElement){ if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
+        else if (document.exitFullscreen) document.exitFullscreen();
+        break;
+      case 'n': case 'N': case 'т': case 'Т':
+        e.preventDefault(); notesPanel.classList.toggle('active'); break;
+      case 'Escape':
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+        notesPanel.classList.remove('active'); break;
+    }
+  });
+
+  var tx = 0, ty = 0;
+  document.addEventListener('touchstart', function(e){ tx = e.changedTouches[0].screenX; ty = e.changedTouches[0].screenY; }, { passive: true });
+  document.addEventListener('touchend', function(e){
+    var dx = e.changedTouches[0].screenX - tx, dy = e.changedTouches[0].screenY - ty;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)){ if (dx < 0) next(); else prev(); }
+  }, { passive: true });
+
+  document.addEventListener('click', function(e){
+    if (e.target.closest('a,button,input,textarea,code,pre,[contenteditable],.code-win,.term,.prompt-card,.quiz-box,.notes')) return;
+    var x = e.clientX, w = window.innerWidth;
+    if (x < w * 0.25) prev();
+    else if (x > w * 0.75) next();
+  });
+
+  render();
+})();
+
+/* ============ Квизы: показать ответ ============ */
+(function(){
+  'use strict';
+  Array.prototype.slice.call(document.querySelectorAll('.quiz-btn')).forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var box = btn.closest('.quiz-box');
+      var reveal = box && box.querySelector('.quiz-reveal');
+      if (!reveal) return;
+      var shown = reveal.classList.toggle('show');
+      btn.textContent = shown ? 'Скрыть ответ' : 'Показать ответ';
+    });
+  });
+})();
+</script>
+</body>
+</html>

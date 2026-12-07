@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Урок 23 — Программа обрабатывает картинки | Eduson Kids</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+/* ============ Дизайн-токены Eduson Kids ============ */
+:root{
+  --ek-violet:#8C7FF6; --ek-violet-soft:#A79EF9; --ek-violet-deep:#6F61E8; --ek-violet-bg:#F0EEFE;
+  --ek-green:#3DF79D; --ek-green-soft:#7BF9BD; --ek-green-mint:#C9F7E3; --ek-green-pale:#E7FDF2; --ek-green-deep:#0FBF6E;
+  --ek-ink:#17171C; --ek-gray:#8F8F98; --ek-gray-light:#EFEFF2; --ek-line:#E3E3EA;
+  --ek-red:#FF6B6B; --ek-red-soft:#FF8A8A; --ek-red-deep:#E04848; --ek-red-pale:#FFECEC;
+  --f-head:'Inter Tight','Inter','Segoe UI',system-ui,sans-serif;
+  --f-body:'Inter','Segoe UI',system-ui,sans-serif;
+  --f-mono:'JetBrains Mono','Cascadia Mono','Consolas',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--f-body);background:#E9E9F1;color:var(--ek-ink);-webkit-font-smoothing:antialiased}
+
+/* ============ Хром: прогресс, счётчик, подсказка ============ */
+.progress{position:fixed;top:0;left:0;right:0;height:4px;background:rgba(23,23,28,.08);z-index:100}
+.progress__fill{height:100%;width:0%;background:var(--ek-violet);transition:width 300ms ease}
+.counter{position:fixed;top:14px;right:18px;z-index:90;font:600 13px var(--f-body);color:var(--ek-gray);background:#fff;border:1px solid var(--ek-line);padding:6px 14px;border-radius:999px;font-variant-numeric:tabular-nums}
+.counter b{color:var(--ek-ink)}
+.hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:90;font:500 11px var(--f-body);color:var(--ek-gray);background:#fff;border:1px solid var(--ek-line);padding:6px 14px;border-radius:999px;letter-spacing:.03em}
+.hint kbd{font-family:var(--f-mono);background:var(--ek-gray-light);padding:1px 6px;border-radius:4px;font-size:10px;margin:0 2px;color:var(--ek-ink)}
+
+/* ============ Сцена 1280×720 ============ */
+.stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%);border-radius:18px;overflow:hidden;box-shadow:0 30px 90px rgba(23,23,28,.18);background:#fff}
+.slide{position:absolute;inset:0;background:#fff;opacity:0;transform:translateY(26px);transition:opacity 280ms ease,transform 280ms ease;pointer-events:none;font-family:var(--f-head)}
+.slide.active{opacity:1;transform:none;pointer-events:auto}
+.slide.prev{transform:translateY(-26px)}
+.slide--violet{background:var(--ek-violet)}
+.slide--green{background:var(--ek-green)}
+
+/* Номер страницы на контентных слайдах */
+.slide--content::after{content:attr(data-page);position:absolute;right:54px;bottom:30px;font:800 30px/1 var(--f-head);color:var(--ek-ink);opacity:.5}
+
+/* ============ Декор «Орбита» ============ */
+.sl-orbit{position:absolute;inset:0;pointer-events:none}
+.slide--violet .sl-orbit{--decor:#A79EF9;--letter:#C4BEFA}
+.slide--green .sl-orbit{--decor:#7BF9BD;--letter:#C4FCE0}
+.sl-ring{position:absolute;left:50%;top:50%;width:1040px;height:660px;transform:translate(-50%,-50%);border:3px solid var(--decor);border-radius:50%;opacity:.9}
+.sl-ico{position:absolute;color:var(--decor)}
+.sl-letter{position:absolute;border-radius:50%;background:var(--decor);color:var(--letter);display:flex;align-items:center;justify-content:center;font:800 var(--fs,40px)/1 var(--f-head);font-style:normal}
+
+/* ============ Каверы: карточка-окно и спич-бабл ============ */
+.cover-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2}
+.cover-card{position:relative;width:860px;background:#fff;border-radius:28px;box-shadow:0 30px 80px rgba(23,23,28,.18)}
+.card-top{display:flex;justify-content:space-between;align-items:center;padding:24px 30px 0}
+.win-dots{display:flex;gap:9px}
+.win-dots i{width:13px;height:13px;border-radius:50%;background:var(--ek-violet)}
+.win-close{position:relative;width:22px;height:22px}
+.win-close::before,.win-close::after{content:"";position:absolute;left:-1px;top:9px;width:24px;height:4px;border-radius:2px;background:var(--ek-violet)}
+.win-close::before{transform:rotate(45deg)}
+.win-close::after{transform:rotate(-45deg)}
+.cover-card .badge{position:absolute;left:50%;top:-30px;transform:translateX(-50%) rotate(-4deg)}
+.cover-card h1{padding:26px 64px 30px;text-align:center;font:800 50px/1.14 var(--f-head);letter-spacing:-.015em;color:var(--ek-ink)}
+.cover-card .cover-sub{padding:0 80px 34px;text-align:center;font:500 19px/1.5 var(--f-body);color:#3C3C45}
+.cover-card .cover-chips{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 40px 40px}
+.bubble{position:relative;width:660px;background:#EFEFF1;border-radius:30px;padding:56px 70px;text-align:center}
+.bubble::after{content:"";position:absolute;right:56px;bottom:-24px;width:0;height:0;border-left:38px solid transparent;border-top:28px solid #EFEFF1}
+.bubble h1{font:800 42px/1.25 var(--f-head);letter-spacing:-.01em;color:var(--ek-ink)}
+.bubble p{margin-top:16px;font:500 18px/1.5 var(--f-body);color:#3C3C45}
+
+/* ============ Стикер-бейдж и чипы ============ */
+.badge{display:inline-block;background:var(--ek-green);color:var(--ek-ink);font:800 24px/1 var(--f-head);padding:13px 22px;border-radius:13px;transform:rotate(-3deg);box-shadow:0 10px 24px rgba(23,23,28,.10)}
+.badge--violet{background:var(--ek-violet);color:#fff}
+.badge--sm{font-size:16px;padding:9px 16px;border-radius:10px}
+.chip{display:inline-block;font:700 14px/1 var(--f-body);padding:8px 14px;border-radius:999px;background:var(--ek-violet-bg);color:var(--ek-violet-deep)}
+.chip--green{background:var(--ek-green-pale);color:var(--ek-green-deep)}
+.chip--gray{background:var(--ek-gray-light);color:#3C3C45}
+
+/* ============ Контентные слайды ============ */
+.sl-body{position:absolute;inset:0;padding:56px 80px 62px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+h2{font:800 38px/1.16 var(--f-head);letter-spacing:-.01em;color:var(--ek-ink)}
+.acc{color:var(--ek-violet-deep)}
+.sl-body>p, .col p{font:500 18px/1.5 var(--f-body);color:#3C3C45}
+.code-chip{font-family:var(--f-mono);font-weight:700;font-size:.88em;background:var(--ek-violet-bg);color:var(--ek-violet-deep);padding:2px 8px;border-radius:8px;white-space:nowrap}
+.hl{color:var(--ek-violet-deep);font-weight:700}
+.out-chip{font-family:var(--f-mono);font-weight:700;font-size:.88em;background:var(--ek-green-pale);color:#0B7A48;padding:2px 8px;border-radius:8px;white-space:nowrap}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;align-items:stretch}
+
+.info-card{background:#F5F5F9;border-radius:18px;padding:18px 22px;font:500 16px/1.55 var(--f-body);color:#3C3C45}
+.info-card h3{font:800 19px/1.3 var(--f-head);color:var(--ek-ink);margin-bottom:8px}
+.ek-note{background:var(--ek-violet-bg);border-left:4px solid var(--ek-violet);border-radius:0 14px 14px 0;padding:14px 20px;font:600 17px/1.5 var(--f-body);color:#3C3560}
+.ek-note--green{background:var(--ek-green-pale);border-left-color:var(--ek-green-deep);color:#0B5B39}
+.ek-note--red{background:var(--ek-red-pale);border-left-color:var(--ek-red);color:#7A2E2E}
+
+ul.clean{list-style:none;display:flex;flex-direction:column;gap:10px}
+ul.clean li{display:flex;gap:14px;align-items:flex-start;font:500 17.5px/1.5 var(--f-body);color:#3C3C45}
+ul.clean li::before{content:'—';flex:0 0 auto;color:var(--ek-violet-deep);font-weight:800}
+
+ol.steps{list-style:none;counter-reset:step;display:flex;flex-direction:column;gap:12px}
+ol.steps li{counter-increment:step;display:flex;gap:16px;align-items:center;padding:14px 20px;background:#F5F5F9;border-radius:16px;font:500 17.5px/1.45 var(--f-body);color:#2E2E36}
+ol.steps li::before{content:counter(step);flex:0 0 40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--ek-violet);font:800 18px var(--f-head);color:#fff}
+ol.steps li:last-child::before{background:var(--ek-green);color:var(--ek-ink)}
+ol.steps.steps--tight{gap:8px}
+ol.steps.steps--tight li{padding:9px 16px;font-size:15.5px;gap:12px}
+ol.steps.steps--tight li::before{flex-basis:32px;height:32px;font-size:14px}
+
+.q-label{font:700 13px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;color:var(--ek-gray)}
+
+/* ============ План занятия (agenda) ============ */
+.agenda{display:flex;flex-direction:column;gap:8px}
+.agenda-row{display:flex;gap:16px;align-items:center;padding:10px 18px;background:#F5F5F9;border-radius:14px}
+.agenda-row .t{flex:0 0 84px;text-align:center;font:800 14px/1 var(--f-mono);color:var(--ek-ink);background:var(--ek-green);border-radius:999px;padding:8px 0}
+.agenda-row .tt{font:700 16.5px/1.3 var(--f-head);color:var(--ek-ink)}
+.agenda-row .dd{font:500 14px/1.4 var(--f-body);color:var(--ek-gray)}
+
+/* ============ Ключ-значение (привычки, шпаргалки) ============ */
+.kv{display:flex;flex-direction:column}
+.kv-row{display:grid;grid-template-columns:250px 1fr;gap:18px;align-items:start;padding:11px 4px;border-bottom:1.5px solid var(--ek-line)}
+.kv-row:last-child{border-bottom:none}
+.kv-row .k{font:800 14px/1.35 var(--f-head);letter-spacing:.05em;text-transform:uppercase;color:var(--ek-violet-deep);padding-top:2px}
+.kv-row .v{font:500 16.5px/1.5 var(--f-body);color:#3C3C45}
+
+/* ============ Окно кода (статичное) ============ */
+.code-win{background:#fff;border:2.5px solid var(--ek-ink);border-radius:16px;overflow:hidden;font-family:var(--f-mono);box-shadow:10px 10px 0 rgba(140,127,246,.14)}
+.code-head{display:flex;align-items:center;justify-content:space-between;padding:9px 16px;border-bottom:2px solid var(--ek-ink)}
+.code-head .win-dots i{width:11px;height:11px}
+.lang-badge{font:700 11px var(--f-mono);letter-spacing:.14em;color:var(--ek-gray)}
+.code-body{padding:14px 20px;font:500 14.5px/1.6 var(--f-mono);color:var(--ek-ink);white-space:pre;overflow:auto;max-height:400px;tab-size:4}
+.code-body .cm{color:var(--ek-gray)}
+.code-body .st{color:var(--ek-green-deep)}
+.code-body .kw{color:var(--ek-violet-deep);font-weight:700}
+
+/* ============ Терминал (тёмное окно) ============ */
+.term{background:var(--ek-ink);border-radius:16px;overflow:hidden;font-family:var(--f-mono);box-shadow:10px 10px 0 rgba(23,23,28,.12)}
+.term-head{display:flex;align-items:center;justify-content:space-between;padding:9px 16px;border-bottom:1px solid rgba(255,255,255,.14)}
+.term-head .win-dots i{width:11px;height:11px;background:var(--ek-green)}
+.term-head .lang-badge{color:rgba(255,255,255,.5)}
+.term-body{padding:14px 20px;font:500 14.5px/1.62 var(--f-mono);color:var(--ek-green);white-space:pre-wrap;word-break:break-word;overflow:auto;max-height:420px}
+.term-body .usr{color:#fff}
+.term-body .dim{color:rgba(255,255,255,.55)}
+
+/* ============ Промпт-карточка (диалог с DeepSeek) ============ */
+.prompt-card{position:relative;background:var(--ek-violet-bg);border:2.5px solid var(--ek-violet);border-radius:18px;padding:20px 26px 18px;box-shadow:10px 10px 0 rgba(140,127,246,.18)}
+.prompt-card .pc-tag{position:absolute;top:-16px;left:22px;background:var(--ek-violet);color:#fff;font:800 14px/1 var(--f-head);padding:9px 16px;border-radius:10px;transform:rotate(-2deg);box-shadow:0 8px 18px rgba(23,23,28,.12)}
+.prompt-card .pc-text{margin-top:6px;font:500 15px/1.62 var(--f-mono);color:#2E2A52;white-space:pre-wrap}
+.prompt-card .pc-text .hl{color:var(--ek-violet-deep)}
+.prompt-card--copy .pc-tag{background:var(--ek-green);color:var(--ek-ink)}
+
+/* ============ Сравнение (vs) ============ */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
+.vs-col{border-radius:18px;padding:20px 24px}
+.vs-col h4{font:800 15px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}
+.vs-col p{font:500 16px/1.55 var(--f-body)}
+.vs-col .note{margin-top:12px;font:500 13.5px/1.4 var(--f-body);opacity:.75}
+.vs-col--plain{background:var(--ek-gray-light);color:#3C3C45}
+.vs-col--plain h4{color:var(--ek-gray)}
+.vs-col--win{background:var(--ek-green-pale);color:#124F35;border:2px solid var(--ek-green-soft)}
+.vs-col--win h4{color:var(--ek-green-deep)}
+
+/* ============ Квиз с раскрытием ответа ============ */
+.quiz-box{background:#F5F5F9;border:2.5px solid var(--ek-ink);border-radius:18px;padding:22px 26px;box-shadow:10px 10px 0 rgba(61,247,157,.25)}
+.quiz-box .q-num{display:inline-block;background:var(--ek-green);color:var(--ek-ink);font:800 13px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;padding:8px 14px;border-radius:999px;margin-bottom:14px}
+.quiz-box .q-text{font:700 21px/1.42 var(--f-head);color:var(--ek-ink)}
+.quiz-answer{margin-top:16px}
+.quiz-btn{border:0;border-radius:12px;padding:12px 22px;font:800 15px/1 var(--f-head);cursor:pointer;background:var(--ek-violet);color:#fff;transition:background .15s}
+.quiz-btn:hover{background:var(--ek-violet-deep)}
+.quiz-reveal{display:none;margin-top:14px;background:var(--ek-green-pale);border-left:4px solid var(--ek-green-deep);border-radius:0 14px 14px 0;padding:14px 20px;font:500 16.5px/1.55 var(--f-body);color:#0B5B39}
+.quiz-reveal.show{display:block}
+.quiz-reveal p+p{margin-top:8px}
+
+/* Появление контента */
+.slide.active .info-card,.slide.active ul.clean li,.slide.active ol.steps li,.slide.active .grid-2>*,.slide.active .grid-3>*,.slide.active .agenda-row,.slide.active .kv-row{animation:reveal 450ms ease backwards}
+.slide.active .info-card:nth-child(2),.slide.active ul.clean li:nth-child(2),.slide.active ol.steps li:nth-child(2),.slide.active .grid-2>*:nth-child(2),.slide.active .grid-3>*:nth-child(2),.slide.active .agenda-row:nth-child(2),.slide.active .kv-row:nth-child(2){animation-delay:80ms}
+.slide.active ul.clean li:nth-child(3),.slide.active ol.steps li:nth-child(3),.slide.active .grid-3>*:nth-child(3),.slide.active .agenda-row:nth-child(3),.slide.active .kv-row:nth-child(3){animation-delay:160ms}
+.slide.active ol.steps li:nth-child(4),.slide.active .agenda-row:nth-child(4),.slide.active .kv-row:nth-child(4){animation-delay:240ms}
+.slide.active ol.steps li:nth-child(5),.slide.active .agenda-row:nth-child(5),.slide.active .kv-row:nth-child(5){animation-delay:320ms}
+.slide.active .agenda-row:nth-child(6),.slide.active ol.steps li:nth-child(6),.slide.active .kv-row:nth-child(6){animation-delay:400ms}
+.slide.active .agenda-row:nth-child(7),.slide.active ol.steps li:nth-child(7),.slide.active .kv-row:nth-child(7){animation-delay:480ms}
+@keyframes reveal{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.slide.active .info-card,.slide.active ul.clean li,.slide.active ol.steps li,.slide.active .grid-2>*,.slide.active .grid-3>*,.slide.active .agenda-row,.slide.active .kv-row{animation:none}}
+
+/* ============ Заметки преподавателя ============ */
+.notes{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--ek-line);box-shadow:0 -16px 40px rgba(23,23,28,.10);padding:20px 40px;z-index:95;max-height:40vh;overflow-y:auto;transform:translateY(100%);transition:transform 300ms ease}
+.notes.active{transform:translateY(0)}
+.notes__header{font:800 11px var(--f-head);letter-spacing:.2em;text-transform:uppercase;color:var(--ek-violet-deep);margin-bottom:8px}
+.notes__body{font:500 15px/1.55 var(--f-body);color:#3C3C45}
+
+:focus-visible{outline:3px solid var(--ek-violet-soft);outline-offset:2px;border-radius:6px}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(23,23,28,.15);border-radius:4px}
+</style>
+</head>
+<body>
+
+<div class="progress"><div class="progress__fill" id="progress"></div></div>
+<div class="counter"><b id="current">1</b> / <span id="total">38</span></div>
+
+<main class="stage" id="deck">
+<section class="slide slide--violet active"
+  data-notes="Поприветствуйте группу. Начинаем модуль 6 — про картинки: программы, которые их меняют, нейросети, которые их рисуют, и нейросети, которые на них «смотрят». Сегодня первый шаг: программа сама меняет картинку — уменьшает, обрезает, накладывает слои и пишет текст. Всё это делает библиотека Pillow. Каждый соберёт memes/app.py — генератор мемов на Streamlit. Обязательный минимум к 44-й минуте — каркас и правки 1–3: мем из шаблона, текст, который сам влезает в картинку, формат для соцсетей, стикер и полупрозрачная полоса под текстом. Правка 4 — своя картинка. Правка 5 — публикация со своего аккаунта GitHub и Streamlit Cloud, как на уроке 10: кто успеет, сделает её на уроке, остальные — дома. Генератор не обращается к нейросети и ничего не пишет на диск, поэтому ключ школы сегодня не нужен ни на компьютере, ни в облаке. Это самый безопасный проект модуля для публикации.">
+<div class="sl-orbit">
+    <i class="sl-ring"></i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:75px;top:20px;width:150px;height:150px;transform:rotate(-10deg)"><use href="#ek-i-trophy"/></svg>
+    <i class="sl-letter" style="left:466px;top:13px;width:78px;height:78px;--fs:36px">P</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1040px;top:15px;width:130px;height:130px;transform:rotate(12deg)"><use href="#ek-i-heart"/></svg>
+    <i class="sl-letter" style="left:68px;top:268px;width:100px;height:100px;--fs:46px">L</i>
+    <i class="sl-letter" style="left:1137px;top:327px;width:95px;height:95px;--fs:44px">I</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:102px;top:532px;width:125px;height:125px;transform:rotate(-15deg)"><use href="#ek-i-star"/></svg>
+    <i class="sl-letter" style="left:726px;top:613px;width:78px;height:78px;--fs:36px">X</i>
+    <i class="sl-letter" style="left:300px;top:590px;width:70px;height:70px;--fs:32px">E</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1045px;top:540px;width:110px;height:110px;transform:rotate(8deg)"><use href="#ek-i-gem"/></svg>
+  </div>
+  <div class="cover-center">
+    <div class="cover-card">
+      <div class="badge">Урок №23</div>
+      <div class="card-top"><span class="win-dots"><i></i><i></i><i></i></span><span class="win-close"></span></div>
+      <h1>Программа<br>обрабатывает картинки</h1>
+      <p class="cover-sub">Соберём генератор мемов: программа сама подгонит картинку под соцсеть, наложит стикер и подпишет её шрифтом с русскими буквами. А кто успеет, откроет генератор по ссылке — даже с телефона.</p>
+      <div class="cover-chips"><span class="chip chip--green">Pillow</span><span class="chip">Streamlit</span><span class="chip chip--gray">Streamlit Cloud</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Теории — минимум: к 8-й минуте ученики распаковывают архив, к 9-й копируют промпт разминки. Промпты, команды и файлы ученики получают только от вас в чате группы: файла слайдов у них нет, а со слайда в демонстрации экрана текст не скопировать. Чат группы — это текстовый чат видеосвязи, чат урока — чат DeepSeek, в котором ученик весь урок дорабатывает код; на уроке говорите полностью, какой из двух. Контрольные точки: к 14-й минуте warmup.py напечатал шесть строк, а в memes/out лежат четыре картинки; к 25-й — мем на странице, скачанный PNG открывается; к 31-й — длинная фраза влезает в картинку; к 37-й — один шаблон в трёх форматах; к 44-й — кот в очках, подпись на полупрозрачной полосе. К правке 4 файл вырастет примерно до 200 строк, одна перегенерация займёт около 1–1,5 минуты. Пока DeepSeek печатает файл, показывайте разбор — он сразу за промптом; у правки 3 промпт на двух слайдах, 25 и 26, а разбор — на 27-м. Если группа отстаёт, действуйте так. К 25-й каркас не работает у многих — пришлите в чат группы app_base.py (пункт 1 ниже) и фразу для запасной копии. К 37-й — так же app_2.py, к 44-й — app_3.py. С 44-й минуты группа делится. Кто закончил правку 3 и помнит вход в GitHub и Streamlit Cloud, публикует — правка 5, правило в заметке слайда 30. Остальные делают правку 4 — своя картинка. Всей группе слайды 30–31 покажите на 48-й минуте, около минуты на оба: как генератор попадает в интернет и что промпт и шаги публикации есть в lesson23-dz.txt. Квизы, отладка и привычки — с 50-й по 53-ю, демо слайда 36 — с 53-й по 57-ю, последние 3 минуты — ДЗ и сохранение файлов. Если у ученика правка сломала файл и за 2 минуты не чинится, пришлите ему в чат группы копию этапа, а следом — фразу «Мой app.py теперь такой — дальше правь его, а не прошлую версию:». Ученик копирует копию в lesson-23/memes через проводник Windows или Finder, открывает её щелчком в проводнике VS Code, выделяет всё (Ctrl+A, на Mac — Cmd+A) и копирует, потом открывает memes/app.py, выделяет в нём всё, вставляет и сохраняет (Ctrl+S, на Mac — Cmd+S). Если страница генератора не обновилась сама, пусть обновит её в браузере (F5, на Mac — Cmd+R). Следующее сообщение в том же чате DeepSeek ученик начинает этой фразой, ниже вставляет весь код копии, а под ним — промпт следующей правки. Перед уроком обязательно. 1) Прогоните всю цепочку промптов в новом чате DeepSeek: разминка, каркас, правки 1–5. Ключ школы для этого не нужен: ни разминка, ни генератор к DeepSeek API не обращаются, промпты идут в обычный чат DeepSeek, как на всех уроках. Сохраните копии этапов: warmup.py, app_base.py, app_1.py, app_2.py, app_3.py, app_4.py и requirements.txt. 2) Соберите раздаточный архив memes.zip. Внутри сверху сразу три папки, без общей: templates, stickers и fonts. Какую папку создаст при распаковке Windows или macOS, в справке Microsoft и Apple не сказано, поэтому на слайде 7 ученики сами проверяют, что в lesson-23/memes сразу лежат три папки. В templates: cat.jpg — кот, ровно 1200 пикселей в ширину и 900 в высоту, в режиме RGB: на нём держатся разминка и слайды 9 и 17; ещё 3–4 картинки разной формы, например вертикальная dog.jpg и квадратная pizza.jpg. Только ваши рисунки или картинки под лицензией CC0 — без людей, документов, адресов, номеров машин и табличек. Своих фото в архив не кладите: папка templates уйдёт в публичные репозитории учеников, а в файле фото с телефона, кроме картинки, могут храниться данные камеры — например, место съёмки. Каждую картинку для templates и stickers пересохраните программой на Pillow: открыть и сохранить в новый файл без параметра exif= — тогда данных камеры в копии не будет. cat.jpg всё равно придётся пересохранить, чтобы получить ровно 1200×900. Имена — строчными латинскими буквами, расширение .jpg или .png. Там же файл sources.txt: откуда каждая картинка и под какой лицензией. В stickers: glasses.png, crown.png и stars.png — PNG с прозрачным фоном, ваши рисунки или CC0, и свой sources.txt. В fonts: из репозитория google/fonts — RussoOne-Regular.ttf из папки ofl/russoone и PT_Sans-Narrow-Web-Bold.ttf из папки ofl/ptsansnarrow, без изменений и без переименования. Рядом — файл лицензии OFL.txt каждого шрифта; в одной папке два файла с одним именем не лягут, поэтому назовите их RussoOne-OFL.txt и PTSansNarrow-OFL.txt. Шрифт можно класть в публичный репозиторий, если рядом лежат его лицензия и копирайт. Проверьте: каждый файл меньше 25 МБ, а всего файлов меньше 100 — это пределы загрузки через сайт GitHub. Распакуйте архив сами — на Windows (правой кнопкой → «Извлечь все…») и, если есть, на macOS (двойной щелчок) — и запомните, что получилось: папка memes, в которой сразу три папки, memes внутри memes или три папки прямо рядом с архивом. Так на слайде 7 вы сразу подскажете группе, какую папку копировать. 3) Опубликуйте эталон со своего аккаунта GitHub и Streamlit Cloud по шагам слайда 31: папка с app.py, requirements.txt и тремя папками из архива; в первый раз загрузите как app.py копию app_3.py — так ниже проверите и обновление. Имя репозитория и адрес — не ваше имя, а учебный ник, например ник-memes-demo, чтобы не совпасть с учениками. Так вы заранее увидите все кнопки и надписи — на слайде 31 они взяты из документации, на живом экране их не сверяли — и получите ссылку для демо слайдов 13 и 36. Заодно проверьте шаг 3: сохраняет ли GitHub папки, когда их перетаскивают в «Upload files». В документации GitHub это не написано. Не сохраняет — пройдите запасной путь из заметки слайда 31 и убедитесь, что картинки и шрифты легли в свои папки, а не в корень репозитория. Потом проверьте обновление — так его делают ученики в ДЗ 1: загрузите тем же путём копию app_4.py под именем app.py и откройте app.py на GitHub. В нём должна появиться функция load_upload, а генератор по ссылке после обновления страницы — показать в сайдбаре вариант «Своя картинка». Заменяет ли загрузка файл с тем же именем, документация GitHub не пишет. Не заменила — скажите группе на слайде 37, что новый app.py в ДЗ 1 не загружают, и разберите это на уроке 24. Ключа и Secrets у эталона нет, ключ школы по ссылке не тратится. За 10–15 минут до урока откройте ссылку: приложение без посетителей засыпает через 12 часов, разбудите его кнопкой «Yes, get this app back up!». 4) Соберите папку vibe-coding/lesson-23-demo/memes: app.py (копия app_4.py) и три папки из архива. Запустите в терминале, открытом в lesson-23-demo, streamlit run memes/app.py — это запасное демо, если облако не откроется. 5) Соберите файл lesson23-dz.txt. По ходу урока вы копируете из него промпты в чат группы, а на слайде 37 пришлёте его целиком — для дома. В нём по порядку: текст ДЗ со слайда 37 — текст, три карточки и красная рамка, а под ними «Подсказка к заданию 2» (текст — в заметке слайда 37); все промпты урока — разминка, каркас, правки 1–5, у каждого подпись с названием этапа, например «Правка 2 · формат для соцсетей»; сразу за правкой 5 — шаги публикации: весь текст publikaciya.txt (пункт 6), вместе с блоком «Первый раз?» в начале и пунктом «Обновить генератор» в конце; фраза для запасной копии; последним — пункт «Если вы подключились позже» (состав ниже). Номеров слайдов в файле не пишите: дома ученик слайдов не видит. 6) Сохраните каждый промпт ещё и отдельным файлом .txt с названием этапа в имени, например pravka-1.txt. Шаги публикации — отдельным файлом publikaciya.txt. Первым в нём — блок «Первый раз?»: его текст, на «вы», — в конце заметки слайда 31. Дальше шесть шагов слайда 31 по порядку. Под первым — две строки requirements.txt, каждая на своей строке. Под третьим — три вещи из заметки слайда 31: проверка «Перед загрузкой» (в templates только файлы из memes.zip), проверка «на GitHub видны папки templates, stickers, fonts» и запасной путь на случай, если папок нет. В конце — красная рамка слайда 31 и пункт «Обновить генератор»: его текст — тоже в конце заметки слайда 31. Промпт правки 3 на слайдах разбит на две части, слайды 25 и 26, только чтобы его было видно на демонстрации экрана: в файл .txt, в lesson23-dz.txt и в чат группы копируйте обе части подряд, вторую — с новой строки сразу под первой. Промпты длинные. В пробной встрече отправьте текстом самый длинный — правку 3 — и проверьте, что он пришёл в чат группы целиком. Пришёл — промпты можно присылать текстом; обрезан или не успели проверить — присылайте файлами. Каждый раз, когда отправляете промпт текстом, проверьте конец сообщения: у разминки и каркаса — «Ответь одним блоком кода.», у правок 1–4 — «Остальной код не меняй. Верни весь файл.», у правки 5 — «генератор не обращается к AI.». Конец другой — напишите группе, что сообщение обрезано и копировать его нельзя, и пришлите файл. 7) Проверьте, что чат группы принимает файлы, в том числе .zip: через него идут memes.zip, копии этапов, файлы промптов, publikaciya.txt и lesson23-dz.txt. Если не принимает, заранее положите эти файлы в своё облачное хранилище и там, где сценарий велит прислать файл, присылайте ссылку на нужный файл. Это запасной путь, основной — сам файл в чате. Каждую ссылку заранее откройте в окне браузера, где вы не вошли в свою учётную запись: файл должен скачиваться. Файлы присылайте, когда группа уже подключилась, и повторяйте тем, кто вошёл позже: на части платформ опоздавшие не видят сообщений, отправленных до их входа. 8) Разрешите участникам демонстрацию экрана: на ней держатся помощь с ошибками (слайды 10, 20 и 34) и демо слайда 36. Автора демо наметьте, пока группа делает правку 3: того, кто закончит её раньше и будет публиковать. Попросите его один раз включить и выключить демонстрацию окна браузера: на macOS первая демонстрация может потребовать системного разрешения на запись экрана. На время этой проверки остановите свою демонстрацию, а потом снова покажите слайды. 9) Накануне напомните группе через обычный канал связи школы с учениками: на уроке кто успеет, опубликует генератор мемов в интернете, как на уроке 10, — проверьте, что помните логин и пароль GitHub и что входите в Streamlit Cloud через GitHub. У кого аккаунтов нет, пусть заведёт их до урока: приложите к напоминанию текст блока «Первый раз?» из заметки слайда 31 — в нём и регистрация на GitHub, и первый вход в Streamlit Cloud. Для регистрации нужна своя почта, в которую ученик может зайти: туда придёт письмо от GitHub. Не успели завести — не страшно: публикация на уроке только для успевающих, остальные опубликуют дома по тому же блоку. Своей почты нет — ученик не публикует: генератор работает на его компьютере, а на уроке 24 он скажет вам, что ссылки нет. Ставить ничего не нужно: Pillow, скорее всего, уже стоит вместе со Streamlit. По желанию приготовьте 1–2 своих фото питомца, еды или предметов — без людей, в JPG или PNG — для правки 4: их загружают кнопкой на странице генератора, а в папки проекта не кладут. Опоздавшим повторите промпт текущего этапа. Если опоздавший пропустил прошлые этапы, одного промпта ему мало: пришлите ему memes.zip, lesson23-dz.txt, копию app.py прошлого этапа (если группа уже на правках) и промпт этапа, который сейчас делает группа, и попросите сделать всё по последнему пункту файла. В этом пункте каждую команду терминала ставьте отдельной строкой, а пояснение к ней — строкой выше, и первой строкой пункта напишите: «В терминал копируйте только строку с командой, без пояснений». Дальше по шагам, на «вы»: открыть в VS Code папку lesson-23 в vibe-coding, нет её — создать; распаковать memes.zip и скопировать папку memes в lesson-23, как на слайде 7 (впишите сюда шаги слайда 7); группа на разминке — в новом чате DeepSeek отправить промпт разминки, создать memes/warmup.py с кодом из ответа и выполнить в терминале, открытом в lesson-23, python memes/warmup.py; группа на каркасе — в новом чате DeepSeek отправить промпт каркаса, создать memes/app.py с кодом из ответа; группа на правках — положить присланную копию в memes и переименовать её в app.py, в новом чате DeepSeek отправить фразу для запасной копии, под ней весь код копии, а под ним — присланный промпт, и код из ответа вставить вместо всего кода memes/app.py и сохранить; потом выполнить в терминале, открытом в lesson-23, streamlit run memes/app.py. Так же присылайте всё, что ученик вводит дословно: команды со слайдов 9 и 16. Пароли от GitHub и Streamlit Cloud на демонстрации экрана не вводят, вслух не называют и в чат группы не пишут — ни ученики, ни вы.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">План занятия</div>
+    <h2>Как пройдут <span class="acc">60 минут</span></h2>
+  </div>
+  <div class="agenda" style="margin-top:8px;gap:6px">
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">0–4</span><div><div class="tt">Разбор ДЗ</div><div class="dd">Соцсеть по ссылке и картинки в ней: разного размера и с чужой подписью.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">4–8</span><div><div class="tt">Картинка изнутри</div><div class="dd">Пиксели и координаты, RGB и RGBA, JPEG и PNG, библиотека Pillow.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">8–14</span><div><div class="tt">Разминка warmup.py</div><div class="dd">Программа уменьшает, обрезает и подписывает кота.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">14–25</span><div><div class="tt">Каркас memes/app.py</div><div class="dd">Мем из шаблона и кнопка «Скачать PNG».</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">25–44</span><div><div class="tt">Правки 1–3</div><div class="dd">Текст влезает сам → формат для соцсетей → стикер и полоса.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">44–50</span><div><div class="tt">Правки 4 и 5</div><div class="dd">Своя картинка, а кто готов — публикация по ссылке.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">50–57</span><div><div class="tt">Вопросы и демо</div><div class="dd">Квизы, отладка, одноклассники делают мемы по ссылке.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">57–60</span><div><div class="tt">ДЗ</div><div class="dd">Публикация, свои шаблоны, идеи картинок.</div></div></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="На весь блок 4 минуты. Скриншоты и ссылки показывайте группе только с согласия автора. Урок 22 переделывался, поэтому разбирайте то, что было в окончательном ДЗ, а карточки задавайте как вопросы. Соцсеть по ссылке — коротко: кто открыл её у себя или у родных, что сломалось, на каком шаге публикация застряла. Если у кого-то застряла, скажите: сегодня будет ещё одна публикация, попроще, — без ключа и без базы. Картинки — главное. Аватарки нейросеть рисовала квадратными, 384 на 384 пикселя, и в правом нижнем углу у каждой — подпись сервиса pollinations.ai: так сервис подписывает бесплатные картинки. Обрезать её мы не будем — так договорились на весь модуль. Если в ДЗ была «Картинка в посте» — фото там какого угодно размера: огромные с телефона, узкие, широкие, и в ленте они выглядят по-разному. Спросите, чего не хватает, пусть ответят в чат группы. Ожидаемые ответы: одинакового размера, подписей, рамок. Подведите к мостику: всё это можно делать руками в графическом редакторе, но для ста картинок — долго. Сегодня научим программу саму уменьшать, обрезать и подписывать картинки. Если на уроке 22 договорились удалить опубликованную соцсеть после этого разбора — в ней ключ школы, и по ссылке его можно тратить, — напомните авторам сделать это после урока: в меню Manage app есть пункт Delete. На живом экране его не сверяли.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор ДЗ урока 22</div>
+    <h2>Картинки в соцсети — <span class="acc">какие они?</span></h2>
+  </div>
+  <p>Открываем 2–3 работы: соцсеть по ссылке и картинки в ней.</p>
+  <div class="grid-3" style="margin-top:20px">
+    <div class="info-card"><h3>Соцсеть по ссылке</h3>Кто открыл соцсеть у себя или у родных? Что сломалось, чего не хватило?</div>
+    <div class="info-card"><h3>Картинки в соцсети</h3>Аватарки от нейросети: какого они размера, что у них в углу? Фото в постах: какие они по размеру?</div>
+    <div class="info-card"><h3>Чего не хватает</h3>Фото огромные и все разные, у аватарок чужая подпись, своих подписей нет.</div>
+  </div>
+  <div class="ek-note" style="margin-top:20px">Картинки разного размера, без подписей и с чужим логотипом — пусть программа сама их уменьшает, обрезает и подписывает. Сегодня этим займётся Pillow.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К4. Сразу пришлите в чат группы memes.zip — раздаточный архив (пункт 2 подготовки) — и скажите: скачайте его сейчас, распаковывать будем через 4 минуты. Мем — это картинка плюс текст. Сегодня всё, что обычно делают мышкой в редакторе, сделает программа, по шагам на слайде. Порядок важен: сначала формат, потом слои, текст — последним. Тогда обрезка не отрежет подпись, а стикер её не закроет. Генератор ничего не сохраняет на диск: картинка живёт в памяти, пока строится страница. И к нейросети он не обращается. Поэтому ключа в нём нет — ни дома, ни в облаке, — а публиковать его безопасно: по ссылке нельзя потратить ключ школы, и на сервере ничего не копится. Это первая публикация модуля; на уроке 28 так же опубликуем альбом. Слайд для К4: генератор мемов для соцсетей — цель урока.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Идея урока</div>
+    <h2>Мем <span class="acc">без графического редактора</span></h2>
+  </div>
+  <p>Картинку правит не человек мышкой, а программа — по нашим правилам и одинаково для любой картинки.</p>
+  <ol class="steps steps--tight" style="margin-top:16px">
+    <li><div>Картинка — шаблон из папки или своё фото</div></li>
+    <li><div>Формат для соцсети: квадрат, пост или история</div></li>
+    <li><div>Слои: стикер с прозрачностью и полупрозрачная полоса</div></li>
+    <li><div>Текст шрифтом с русскими буквами: размер программа подберёт сама</div></li>
+    <li><div>«Скачать PNG» — и ссылка, по которой мем сделает кто угодно</div></li>
+  </ol>
+  <div class="ek-note ek-note--green" style="margin-top:16px">Генератор не обращается к нейросети и ничего не сохраняет на диск: ключ не нужен, и опубликовать генератор можно смело.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К1. Попросите ученика вспомнить, что будет, если сильно увеличить фото: появятся квадратики. Каждый такой квадратик — пиксель, клетка одного цвета. Программа видит картинку именно так — как таблицу клеток. У таблицы есть ширина и высота: в разминке программа сама напечатает «1200×900». Спросите в чате группы: сколько пикселей в такой картинке? Ответ — 1 080 000, больше миллиона. Координаты. Каждая клетка — пара чисел: x — сколько шагов вправо от левого края, y — сколько шагов вниз от верхнего. Отсчёт с нуля, поэтому у картинки шириной 1200 последний столбец — 1199. Главное отличие от математики: y растёт вниз. Экран рисует картинку сверху вниз, строка за строкой, поэтому ноль — наверху. Цвет. Экран смешивает свет трёх цветов — красного, зелёного и синего, отсюда RGB. Каждое число — сколько этого цвета: 0 — нисколько, 255 — максимум. Все три по максимуму — белый, все нули — чёрный. RGBA — четвёртое число, альфа: насколько пиксель непрозрачный, тоже от 0 до 255. Правило простое: чем больше число, тем плотнее цвет. 0 — пикселя не видно, сквозь него видно то, что ниже; 255 — сплошной цвет; 128 — примерно наполовину, так в документации Pillow описан полупрозрачный красный. Сегодня это стикер: вокруг очков в файле glasses.png пиксели с альфой 0, и сквозь них будет видно кота.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Как устроена картинка</div>
+    <h2>Картинка — <span class="acc">сетка пикселей</span></h2>
+  </div>
+  <p><span class="hl">Пиксель</span> — крошечная клетка одного цвета. Картинка 1200×900 — это 1200 клеток в ширину и 900 в высоту, больше миллиона клеток.</p>
+  <div class="kv" style="margin-top:14px">
+    <div class="kv-row"><div class="k" style="text-transform:none">Координаты</div><div class="v"><span class="code-chip">(x, y)</span>: <span class="code-chip">(0, 0)</span> — левый верхний угол, <span class="code-chip">x</span> растёт вправо, <span class="code-chip">y</span> — вниз. Правый нижний пиксель картинки 1200×900 — <span class="code-chip">(1199, 899)</span></div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none">Цвет <span class="code-chip">RGB</span></div><div class="v">Три числа: красный, зелёный, синий — каждое от 0 до 255. <span class="code-chip">(255, 255, 255)</span> — белый, <span class="code-chip">(0, 0, 0)</span> — чёрный</div></div>
+    <div class="kv-row"><div class="k" style="text-transform:none"><span class="code-chip">RGBA</span></div><div class="v">Четвёртое число — непрозрачность, тоже от 0 до 255: 0 — пиксель прозрачный, 255 — сплошной цвет</div></div>
+  </div>
+  <div class="ek-note" style="margin-top:14px"><span class="code-chip">y</span> растёт вниз, а не вверх, как на уроке математики. Это пригодится, когда будем ставить подпись снизу.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К1 и К2. Pillow — самая известная библиотека Python для картинок. Ставить её, скорее всего, не нужно: она приходит вместе со Streamlit. Пакет называется pillow, а в коде пишем from PIL import — это старое имя библиотеки. Команда pip install PIL не сработает: ставят pillow. Пять действий по строкам. Image.open открывает файл и знает его размер и режим. resize возвращает новую картинку нужного размера, а исходная остаётся как была. crop вырезает прямоугольник: четыре числа — левый, верхний, правый и нижний край. Здесь из кота 1200 на 900 вырезан квадрат 900 на 900 из середины: по 150 пикселей отрезано слева и справа. save сохраняет, формат берёт из расширения имени. thumbnail — особая: она уменьшает картинку на месте, сохраняя пропорции, и ничего не возвращает. Поэтому строка img = img.thumbnail(…) — ловушка: в img окажется None. Она нам встретится в правке 4. В настоящем проекте пути к файлам строим не так, как здесь, а от папки скрипта, как на прошлых уроках. Справа — два формата. JPEG хорош для фото, но прозрачности не хранит: попытка сохранить в JPEG картинку с прозрачностью упадёт с ошибкой. PNG хранит прозрачность — в нём лежат стикеры, и в нём же будем сохранять мемы. И ещё: DeepSeek иногда пишет код для старого Pillow, где для уменьшения было Image.ANTIALIAS. Его убрали в Pillow 10, поэтому в промптах мы прямо называем замену — Image.Resampling.LANCZOS, это способ сделать уменьшенную картинку чёткой.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Библиотека Pillow</div>
+    <h2>Открыть, <span class="acc">уменьшить, обрезать</span>, сохранить</h2>
+  </div>
+  <p style="font-size:18px"><span class="hl">Pillow</span> — библиотека Python для картинок. Ставится пакет <span class="code-chip">pillow</span>, а в коде он называется <span class="code-chip">PIL</span>.</p>
+  <div class="code-win" style="margin-top:8px">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="max-height:none;font-size:17px;line-height:1.5;padding:10px 20px;font-variant-ligatures:none"><span class="kw">from</span> PIL <span class="kw">import</span> Image
+
+img = Image.open(<span class="st">"cat.jpg"</span>)             <span class="cm"># img.size → (1200, 900), img.mode → "RGB"</span>
+small = img.resize((400, 300))          <span class="cm"># новый размер — это новая картинка</span>
+square = img.crop((150, 0, 1050, 900))  <span class="cm"># вырезать: левый, верхний, правый, нижний край</span>
+square.save(<span class="st">"square.jpg"</span>)               <span class="cm"># формат — по расширению имени</span>
+img.thumbnail((600, 600))               <span class="cm"># уменьшить на месте: станет 600×450, вернёт None</span></div>
+  </div>
+  <div class="vs" style="margin-top:10px">
+    <div class="vs-col vs-col--plain">
+      <h4>JPEG</h4>
+      <p style="font-size:16px">Для фото. Прозрачности не хранит: картинку в <span class="code-chip">RGBA</span> в JPEG не сохранить.</p>
+      <p class="note">Шаблоны и фото с телефона.</p>
+    </div>
+    <div class="vs-col vs-col--win">
+      <h4>PNG</h4>
+      <p style="font-size:16px">Хранит прозрачность.</p>
+      <p class="note">Стикеры и наши мемы.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Если кто-то не скачал архив на слайде 4, пришлите memes.zip в чат группы ещё раз. Архив скачивается в папку загрузок браузера. Распаковка в Windows: правой кнопкой по memes.zip, пункт «Извлечь все…», дальше по подсказкам окна; путь, который предлагает Windows, не меняйте, но посмотрите, какой он: туда и распакуются файлы. В macOS — двойной щелчок по архиву: распакованное появится в той же папке, что и архив. Какая именно папка получится, в справке Microsoft и Apple не сказано, а что вышло у вас, вы видели на подготовке (пункт 2). Поэтому главное — проверка: нужна папка, в которой сразу лежат templates, stickers и fonts. Её и копируем в lesson-23 — через проводник Windows или Finder, клавишами копирования и вставки. Здесь мышью не перетаскиваем: папку из загрузок легко отпустить не над той папкой и перенести не туда. На публикации, на слайде 31, мышью перетаскивать будем: там каждый перенос сразу сверяем глазами. Проверка в VS Code: lesson-23 → memes → сразу templates, stickers, fonts. Частые случаи. Внутри memes ещё одна memes — скопируйте в lesson-23 внутреннюю, ту, в которой сразу три папки. Нужная папка называется не memes — после копирования в lesson-23 переименуйте её в memes, в проводнике Windows или Finder. Три папки оказались прямо рядом с архивом, без своей папки, — папку загрузок целиком не копируйте: создайте в lesson-23 папку memes и скопируйте в неё только templates, stickers и fonts. Архив открылся как папка, но файлы не распакованы — в Windows так выглядит просмотр архива: нужен именно пункт «Извлечь все…». Внутри templates — шаблоны мемов, в stickers — стикеры, в fonts — два шрифта с русскими буквами и файлы их лицензий; подробнее — на слайде 14. В VS Code должна быть открыта папка lesson-23: тогда терминал откроется в ней, и все команды урока будут одинаковыми у всех.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Подготовка</div>
+    <h2>Шаблоны, стикеры, шрифты — <span class="acc">в папку memes</span></h2>
+  </div>
+  <ol class="steps" style="margin-top:14px">
+    <li><div>В <span class="code-chip">vibe-coding</span> создайте папку <span class="code-chip">lesson-23</span> и откройте её в VS Code</div></li>
+    <li><div>Скачайте из чата группы <span class="code-chip">memes.zip</span> и распакуйте: в Windows — правой кнопкой → «Извлечь все…» → дальше по подсказкам окна, в macOS — двойной щелчок</div></li>
+    <li><div>Найдите распакованную папку, в которой сразу лежат <span class="code-chip">templates</span>, <span class="code-chip">stickers</span>, <span class="code-chip">fonts</span>, и скопируйте её в <span class="code-chip">lesson-23</span> через проводник Windows или Finder: <span class="code-chip">Ctrl+C</span>, <span class="code-chip">Ctrl+V</span> (на Mac — <span class="code-chip">Cmd</span>)</div></li>
+    <li><div>Проверьте в VS Code: в <span class="code-chip">lesson-23</span> папка <span class="code-chip">memes</span>, а в ней сразу три папки — <span class="code-chip">templates</span>, <span class="code-chip">stickers</span>, <span class="code-chip">fonts</span></div></li>
+  </ol>
+  <div class="ek-note" style="margin-top:14px">Pillow ставить не нужно: он приходит вместе со Streamlit. Если его нет, разминка скажет об этом первой же строкой.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите промпт в чат группы. Ученики копируют его в новый чат DeepSeek — этот чат урока на весь урок: каркас и все правки пойдут сюда же. Пока DeepSeek печатает файл, пройдите по строкам. HERE — папка, где лежит скрипт, как на прошлых уроках: пути строим от неё, и программа найдёт файлы, откуда её ни запусти. OUT — папка out рядом: все новые картинки кладём туда, а cat.jpg не трогаем. Это правило на весь модуль: программа меняет копию, оригинал остаётся целым. Первая строка вывода — размер и режим: ширина, высота и RGB. Дальше три опыта. small.jpg — копия шириной 400, а высоту считаем по пропорции, чтобы кот не сплющился. LANCZOS — способ уменьшения, который даёт чёткую картинку. square.jpg — квадрат из середины: сторона равна меньшей стороне картинки, а отступы — половина лишнего с каждой стороны. hello.png — надпись. ImageDraw.Draw — кисть для конкретной картинки. Шрифт — файл Russo One из папки fonts, размер 80. Белые буквы, чёрная обводка в 4 пикселя, якорь ma — точка (середина ширины, 30) станет серединой верхнего края надписи. Подробно про шрифт и якоря — на слайде 11. builtin.png — та же надпись встроенным шрифтом Pillow, без файла шрифта; размер у встроенного шрифта можно задавать начиная с Pillow 10.1. Зачем второй файл — увидим при запуске. Последняя строка промпта — защита от старого кода: textsize, getsize и ANTIALIAS убрали из Pillow ещё в версии 10, а DeepSeek иногда их пишет.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Промпт #1 · новый чат — на весь урок</div>
+    <h2><span class="code-chip">warmup.py</span>: Pillow <span class="acc">правит кота</span></h2>
+  </div>
+  <p style="font-size:18px">Сначала маленький опыт без Streamlit: программа уменьшит, обрежет и подпишет <span class="code-chip">cat.jpg</span>.</p>
+  <div class="prompt-card" style="margin-top:10px">
+    <span class="pc-tag">→ Новый чат DeepSeek</span>
+    <div class="pc-text" style="font-size:16px;line-height:1.4">Ты — опытный Python-разработчик и наставник школьника. Напиши memes/warmup.py — первый опыт с Pillow: программа сама уменьшает, обрезает и подписывает картинку.
+- Импорты: from pathlib import Path; from PIL import Image, ImageDraw, ImageFont. HERE = Path(__file__).parent; OUT = HERE / "out" и OUT.mkdir(exist_ok=True); TEXT = "ПРИВЕТ, МОДУЛЬ 6". Новые картинки сохраняй только в OUT, оригинал не меняй
+- img = Image.open(HERE / "templates" / "cat.jpg"); print(f"cat.jpg: {img.width}×{img.height}, {img.mode}")
+- small.jpg: img.resize((400, round(img.height * 400 / img.width)), Image.Resampling.LANCZOS)
+- square.jpg: квадрат из центра — side = min(img.width, img.height), left и top — отступы до квадрата, img.crop((left, top, left + side, top + side))
+- hello.png: на img.copy() через ImageDraw.Draw — draw.text((ширина // 2, 30), TEXT, font=ImageFont.truetype(str(HERE / "fonts" / "RussoOne-Regular.ttf"), 80), fill="white", anchor="ma", stroke_width=4, stroke_fill="black")
+- builtin.png: то же самое на новой копии, но font=ImageFont.load_default(80)
+- После каждого файла печатай f"{имя файла}: {ширина}×{высота}", в конце — print("Готово! Откройте файлы в папке memes/out")
+textsize, getsize и Image.ANTIALIAS не используй: их убрали из Pillow. Прокомментируй код для новичка. Ответь одним блоком кода.</div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите в чат группы команду python memes/warmup.py. Запускаем из папки lesson-23 — терминал VS Code сам откроется в ней, если открыта эта папка. Дождитесь вывода у каждого и попросите написать в чат группы «кот», когда все четыре картинки открылись. Пройдитесь по файлам вместе. small.jpg — тот же кот, только маленький: 400 на 300, пропорции сохранились. square.jpg — квадрат из середины, бока срезаны. hello.png — надпись крупными белыми буквами с чёрной обводкой по центру сверху. Откройте и сам cat.jpg в templates: он не изменился, все опыты — в копиях. builtin.png — главное. Спросите в чате группы: что там вместо русских букв? По подготовке (пункт 1) вы уже знаете, что именно рисует встроенный шрифт — квадратики или пустоту; скажите группе. Запятая и цифра 6, скорее всего, на месте. Значит, дело не в программе, а в шрифте: в его файле нет русских букв. Ответ — на слайде 11, а потом в квизе 2. Кто закончил раньше, по желанию может попросить DeepSeek в том же чате сделать то же самое со своей аватаркой из lesson-22/classnet/avatars, указав к ней путь. В templates аватарку не кладём: эта папка потом уйдёт в публичный репозиторий. Если не запустилось — слайд 10.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Запуск и проверка</div>
+    <h2>Кот уменьшен, обрезан <span class="acc">и подписан</span></h2>
+  </div>
+  <div class="grid-2" style="margin-top:16px">
+    <ol class="steps steps--tight">
+      <li><div>В <span class="code-chip">memes</span> создайте <span class="code-chip">warmup.py</span>, вставьте код из ответа и сохраните (<span class="code-chip">Ctrl+S</span>)</div></li>
+      <li><div>В терминале, в папке <span class="code-chip">lesson-23</span>: <span class="code-chip">python memes/warmup.py</span></div></li>
+      <li><div>Щёлкайте по очереди картинки в <span class="code-chip">memes/out</span> — они откроются в VS Code</div></li>
+    </ol>
+    <div class="term">
+      <div class="term-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">ТЕРМИНАЛ</span></div>
+      <div class="term-body" style="font-size:17px;line-height:1.5"><span class="usr">$ python memes/warmup.py</span>
+cat.jpg: 1200×900, RGB
+small.jpg: 400×300
+square.jpg: 900×900
+hello.png: 1200×900
+builtin.png: 1200×900
+Готово! Откройте файлы в папке memes/out</div>
+    </div>
+  </div>
+  <div class="ek-note" style="margin-top:16px">Сравните <span class="code-chip">hello.png</span> и <span class="code-chip">builtin.png</span>: надпись одна и та же, а буквы — нет. Почему — разберём через пару минут.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Почините у всех, у кого сможете: те же папки, шрифт и Pillow нужны генератору. Ошибку ученик присылает текстом в чат группы или показывает экран. ModuleNotFoundError про PIL: Pillow не попал в тот Python, которым запускают скрипт. python -m pip ставит пакет именно в тот Python, что запускает команда python. Ставят pillow — пакета с именем PIL для установки нет. FileNotFoundError с cat.jpg: чаще всего папка memes лежит не в lesson-23, а рядом или внутри ещё одной memes, или терминал открыт не в lesson-23. Проверьте путь в проводнике VS Code. Ошибка cannot open resource — сообщение FreeType, программы, которая рисует буквы: файла шрифта по этому пути нет. Имя должно совпадать до буквы, включая большие буквы: RussoOne-Regular.ttf. AttributeError про textsize, getsize или ANTIALIAS: эти функции удалили из Pillow в версии 10, а DeepSeek иногда пишет код по старым примерам. Пусть ученик отправит в тот же чат текст ошибки и фразу со слайда. TypeError в строке с load_default: размер встроенного шрифта можно задавать начиная с Pillow 10.1. Значит, у ученика старый Pillow — пусть обновит его командой со слайда и запустит снова. Если python не находит сам файл memes/warmup.py — терминал не в lesson-23 или файл не сохранён (Ctrl+S). Непонятную ошибку целиком копируем в тот же чат DeepSeek.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Типичные ситуации запуска</div>
+    <h2>Если <span class="code-chip">warmup.py</span> <span class="acc">не запустился</span></h2>
+  </div>
+  <div class="kv" style="margin-top:14px">
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px"><span class="code-chip">ModuleNotFoundError: No module named 'PIL'</span></div><div class="v" style="font-size:19px">Pillow не установлен: <span class="code-chip">python -m pip install pillow</span> — и снова запуск. Ставим <span class="code-chip">pillow</span>, а импортируем <span class="code-chip">PIL</span></div></div>
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px"><span class="code-chip">FileNotFoundError</span> и <span class="code-chip">cat.jpg</span> в тексте</div><div class="v" style="font-size:19px">Папка <span class="code-chip">memes</span> легла не туда. Нужно <span class="code-chip">lesson-23/memes/templates/cat.jpg</span>, а терминал — в <span class="code-chip">lesson-23</span></div></div>
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px"><span class="code-chip">OSError: cannot open resource</span></div><div class="v" style="font-size:19px">Pillow не нашёл шрифт: нет <span class="code-chip">memes/fonts/RussoOne-Regular.ttf</span> или в имени опечатка</div></div>
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px"><span class="code-chip">AttributeError</span> про <span class="code-chip">textsize</span>, <span class="code-chip">getsize</span> или <span class="code-chip">ANTIALIAS</span></div><div class="v" style="font-size:19px">Код для старого Pillow. В тот же чат: «Замени на textbbox и Image.Resampling.LANCZOS. Верни весь файл»</div></div>
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px"><span class="code-chip">TypeError</span> в строке с <span class="code-chip">load_default</span></div><div class="v" style="font-size:19px">Версия Pillow ниже 10.1: <span class="code-chip">python -m pip install --upgrade pillow</span></div></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К3. Картинка не знает, как выглядит буква «К». Рисунок каждой буквы лежит в файле шрифта — .ttf. Pillow открывает файл, берёт из него рисунок нужной буквы нужного размера и закрашивает пиксели. Если рисунка буквы в файле нет, нарисовать её нечем — так и вышло в builtin.png. В Russo One и PT Sans Narrow русские буквы есть. По строкам. truetype — открыть шрифт из файла, путь — от папки скрипта, размер — в пикселях. Draw — кисть, привязанная к картинке. text — что, где, каким шрифтом и цветом. Обводка: stroke_width — толщина в пикселях, stroke_fill — её цвет. Белые буквы в чёрной обводке читаются и на светлом, и на тёмном фоне — поэтому так пишут мемы. Якорь — какой точкой надписи встать в координаты. Первая буква — по горизонтали: m — середина. Вторая — по вертикали: a — верх букв, d — самый низ, с хвостиками у букв вроде «у». Сверху ставим ma, снизу — md, и не нужно самим считать ширину и высоту надписи. Про шрифты в облаке. В Windows Pillow сам найдёт arial.ttf в системной папке шрифтов, и код заработает. А в облаке Streamlit — Linux, и какие шрифты там стоят, Streamlit не публикует. Значит, шрифт кладём в папку проекта и в репозиторий — вместе с файлом лицензии, это слайд 14.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Текст на картинке</div>
+    <h2>Буквы рисует <span class="acc">файл шрифта</span></h2>
+  </div>
+  <p><span class="code-chip">ImageDraw</span> — кисть для картинки, <span class="code-chip">ImageFont.truetype</span> — шрифт из файла <span class="code-chip">.ttf</span> нужного размера.</p>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="max-height:none;font-size:17px;line-height:1.45;font-variant-ligatures:none">HERE = Path(__file__).parent
+font = ImageFont.truetype(str(HERE / <span class="st">"fonts"</span> / <span class="st">"RussoOne-Regular.ttf"</span>), 80)
+draw = ImageDraw.Draw(img)                    <span class="cm"># кисть для этой картинки</span>
+draw.text((600, 30), <span class="st">"КОГДА КОД"</span>, font=font,
+          fill=<span class="st">"white"</span>,                       <span class="cm"># цвет букв</span>
+          stroke_width=4, stroke_fill=<span class="st">"black"</span>,  <span class="cm"># обводка: читается на любом фоне</span>
+          anchor=<span class="st">"ma"</span>)                        <span class="cm"># (600, 30) — середина верхнего края текста</span></div>
+  </div>
+  <div class="grid-2">
+    <div class="ek-note" style="font-size:17px">Якорь <span class="code-chip">"ma"</span> — середина и верх надписи: для подписи сверху. <span class="code-chip">"md"</span> — середина и низ: для подписи снизу.</div>
+    <div class="ek-note ek-note--red" style="font-size:17px">Во встроенном шрифте Pillow русских букв, похоже, нет — вспомните <span class="code-chip">builtin.png</span>. А <span class="code-chip">arial.ttf</span> с вашего компьютера в облаке может не найтись. Поэтому шрифт — файл в папке проекта.</div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Прочитайте цель вслух. Обязательный минимум — каркас и правки 1–3: мем из шаблона, текст, который сам влезает, формат для соцсетей, стикер и полоса под текстом. Правка 4 — своя картинка: делают все, кто успевает, остальные — дома. Правка 5 — публикация: кто к 44-й минуте закончил правку 3 и помнит вход в GitHub и Streamlit Cloud, выложит генератор в интернет со своего аккаунта, как на уроке 10. Остальные опубликуют дома — это первое задание ДЗ, и оно обязательное: ссылка понадобится на уроках 24 и 27. Слева — что поймёте, справа — что сделаете руками.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Цель · что будет в конце</div>
+    <h2><span class="acc">Цель</span> урока</h2>
+  </div>
+  <div class="ek-note">К 44-й минуте у каждого — <span class="code-chip">memes/app.py</span>: шаблон, надписи, которые сами влезают, формат для соцсетей, стикер и полупрозрачная полоса. Успеете — своя картинка и публикация: генератор по ссылке, даже с телефона.</div>
+  <div class="grid-2">
+    <div class="info-card">
+      <h3>Узнаете</h3>
+      <ul class="clean">
+        <li>Как устроена картинка: пиксели, координаты, RGB и RGBA</li>
+        <li>Чем JPEG отличается от PNG</li>
+        <li>Почему шрифт — это файл</li>
+        <li>Как программа подбирает размер текста</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h3>Сделаете</h3>
+      <ul class="clean">
+        <li><span class="code-chip">warmup.py</span></li>
+        <li>Генератор мемов на Streamlit</li>
+        <li>Форматы, стикеры, полупрозрачную полосу</li>
+        <li>Публичную ссылку на генератор</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Демо — не дольше 2 минут. Откройте в браузере ссылку на свой эталон (пункт 3 подготовки); облако не открылось — покажите копию из lesson-23-demo (пункт 4). Выберите cat.jpg и впишите длинную фразу «Когда DeepSeek написал код с первого раза» — программа уменьшит шрифт и перенесёт строки. Переключите формат: квадрат, пост, история — кот обрезается по-разному, а подпись не страдает. Выберите стикер glasses.png и подвиньте его слайдерами X и Y на морду кота. Сдвиньте полосу под текстом на 50% — фон под буквами потемнел, а кот сквозь полосу виден. Нажмите «Скачать PNG» и откройте файл. Если это эталон по ссылке, скажите: эту страницу сейчас может открыть любой, у кого есть ссылка, и у кого-то из вас к концу урока будет такая же. Окно на слайде — набросок.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Демо результата</div>
+    <h2>Что <span class="acc">соберём</span> сегодня</h2>
+  </div>
+  <div class="term">
+    <div class="term-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">БРАУЗЕР</span></div>
+    <div class="term-body" style="font-size:16px;line-height:1.45">🖼️ Генератор мемов                       https://….streamlit.app
+Картинка:  ◉ Шаблон   ○ Своя картинка
+Шаблон: [ cat.jpg ▾ ]        Шрифт: [ Russo One ▾ ]
+Верхний текст: [ Когда DeepSeek написал код с первого раза ]
+Нижний текст:  [ и он запустился ]
+Формат: [ Пост 1080×1350 ▾ ]   ◉ Обрезать по центру
+Стикер: [ glasses.png ▾ ]      Полоса под текстом: 50%
+(мем)  КОГДА DEEPSEEK НАПИСАЛ КОД / С ПЕРВОГО РАЗА
+       кот в очках, подписи на полупрозрачных полосах
+       И ОН ЗАПУСТИЛСЯ
+[ ⬇️ Скачать PNG ]   Размер: 1080×1350</div>
+  </div>
+  <p style="font-size:19px">Все настройки — в сайдбаре слева, мем — справа. Каждый клик — и программа собирает мем заново.</p>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Слайд для К3 и про права — важнее, чем кажется. Шаблоны в templates — ваши рисунки или картинки с лицензией CC0: её автор разрешил копировать и менять картинку без спроса. Но даже CC0 не отменяет прав человека, который изображён на фото. Поэтому в шаблонах нет людей. Популярные мем-шаблоны — это почти всегда настоящий человек на чужом снимке: подписав его своими словами и выложив в интернет, можно приписать ему то, чего он не говорил. Свои шаблоны — фото питомца, еды, предметов или свой рисунок; они остаются на компьютере, в публичный репозиторий их не загружаем — почему, скажем на слайде 31. Стикеры — PNG с прозрачным фоном: вокруг очков пиксели с альфой 0. Шрифты — под лицензией SIL Open Font License, OFL. Она разрешает класть шрифт в программы и в публичный репозиторий, если рядом лежит текст лицензии с копирайтом, — поэтому файл лицензии лежит рядом с каждым шрифтом и уедет в репозиторий вместе с ним. Продавать сам шрифт отдельно нельзя. А готовый мем этой лицензии не подчиняется: картинку, сделанную шрифтом, можно публиковать как угодно. Шрифт — как инструмент: картинкой делитесь смело, а сам файл — только с лицензией. Файлы не переименовывайте. В облаке — Linux, а там Cat.jpg и cat.jpg — разные файлы, и программа ищет файл по точному имени.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Раздаточные файлы</div>
+    <h2>Шаблоны, стикеры, шрифты — <span class="acc">и чьи они</span></h2>
+  </div>
+  <div class="kv">
+    <div class="kv-row"><div class="k"><span class="code-chip">templates/</span></div><div class="v">Шаблоны мемов: фото и рисунки без людей. Откуда каждая картинка и под какой лицензией — в <span class="code-chip">sources.txt</span></div></div>
+    <div class="kv-row"><div class="k"><span class="code-chip">stickers/</span></div><div class="v">Стикеры: PNG с прозрачным фоном</div></div>
+    <div class="kv-row"><div class="k"><span class="code-chip">fonts/</span></div><div class="v">Russo One и PT Sans Narrow: в обоих есть русские буквы. Рядом — файлы их лицензии OFL</div></div>
+    <div class="kv-row"><div class="k"><span class="code-chip">out/</span></div><div class="v">Картинки разминки. В публикацию не идут</div></div>
+  </div>
+  <div class="ek-note ek-note--red" style="font-size:18px">Популярные мем-шаблоны с людьми не берём: на фото — настоящий человек и чужой снимок. Подпишете снимок своими словами и выложите — можно исказить смысл и задеть права человека.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите промпт в чат группы — текстом или файлом, как решили в пробной встрече (пункт 6 подготовки). Ученики вставляют его в тот же чат DeepSeek, где разминка. Если ученик потерял чат — промпт работает и в новом. Пока DeepSeek печатает, пройдите по идеям. Все пути — от HERE: в облаке программа запускается не из папки memes, и путь от файла скрипта — единственный надёжный. list_templates берёт из templates только картинки — sources.txt в список не попадёт. make_meme рисует на копии шаблона: шаблон на диске не меняется. Размер шрифта — десятая часть высоты картинки, отступ от края — сороковая. Текст — БОЛЬШИМИ буквами, как в мемах, лишние пробелы по краям убираем, пустую подпись не рисуем. Якоря ma и md — те, что на слайде 11. В сайдбаре — шаблон, его превью шириной 150 и два поля до 60 символов, со стартовым текстом, чтобы мем был виден сразу. convert с RGB — на случай, если в шаблонах окажется PNG с прозрачностью: каркас работает с обычными цветами. Мем показываем через st.image шириной 500 пикселей: картинку Pillow он берёт напрямую. Скачивание — через BytesIO: это «файл» в памяти. В него сохраняем PNG, формат указываем явно — у такого файла нет расширения, по которому Pillow угадал бы формат. mime — чтобы браузер понял, что это картинка PNG. on_click со значением ignore — скачивание без перезапуска страницы. use_container_width DeepSeek иногда пишет по старой привычке — это устаревший параметр, поэтому он запрещён в промпте.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Промпт #2 · в тот же чат</div>
+    <h2>Каркас: <span class="acc">мем из шаблона</span></h2>
+  </div>
+  <div class="prompt-card prompt-card--copy" style="margin-top:0;padding:14px 20px 8px">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none">Теперь напиши memes/app.py — генератор мемов на Streamlit. Картинка живёт только в памяти: на диск программа ничего не пишет.
+- Импорты: import io; from pathlib import Path; import streamlit as st; from PIL import Image, ImageDraw, ImageFont. HERE = Path(__file__).parent; TEMPLATES = HERE / "templates"; FONT = HERE / "fonts" / "RussoOne-Regular.ttf". Все пути — только от HERE
+- list_templates(): верни sorted(p.name for p in TEMPLATES.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
+- make_meme(img, top, bottom): на img.copy(); size = высота // 10; font = ImageFont.truetype(str(FONT), size); margin = высота // 40; x = ширина // 2. Тексты — .strip().upper(), пустой не рисуй. Верхний: draw.text((x, margin), …, anchor="ma"), нижний: draw.text((x, высота - margin), …, anchor="md"), у обоих fill="white", stroke_width=4, stroke_fill="black". Верни картинку
+- st.title("🖼️ Генератор мемов"). with st.sidebar: name = st.selectbox("Шаблон", list_templates()); st.image(str(TEMPLATES / name), width=150); top = st.text_input("Верхний текст", "Когда код", max_chars=60); bottom = st.text_input("Нижний текст", "заработал", max_chars=60)
+- img = Image.open(TEMPLATES / name).convert("RGB"); meme = make_meme(img, top, bottom); st.image(meme, width=500)
+- buf = io.BytesIO(); meme.save(buf, format="PNG"); st.download_button("⬇️ Скачать PNG", data=buf.getvalue(), file_name="meme.png", mime="image/png", on_click="ignore")
+Не используй use_container_width. Запуск в файл не добавляй. Прокомментируй код для новичка. Ответь одним блоком кода.</div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите в чат группы команду streamlit run memes/app.py. Запускаем из lesson-23, а не из memes: так команда у всех одинаковая. Если приложение прошлого урока ещё работает, новое займёт другой порт — адрес берите из строки Local URL в терминале. Другие адреса из терминала, например Network URL, никому не отправляем: это адрес в домашней сети ученика. Если терминал не знает команду streamlit — слайд 20. Ключ школы не нужен: генератор ничего не спрашивает у нейросети, вся работа — на компьютере ученика. Попросите написать в чат группы «мем», когда на странице появился кот с подписями. Скачанный файл ложится в папку загрузок браузера; открыть его можно двойным щелчком. Если не запустилось — слайд 20.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Запуск каркаса</div>
+    <h2>Ключ не нужен — <span class="acc">сразу запуск</span></h2>
+  </div>
+  <ol class="steps steps--tight">
+    <li><div>В <span class="code-chip">memes</span> создайте <span class="code-chip">app.py</span>, вставьте код из ответа и сохраните (<span class="code-chip">Ctrl+S</span>)</div></li>
+    <li><div>Если где-то работает <span class="code-chip">streamlit run</span> прошлого урока — остановите его: <span class="code-chip">Ctrl+C</span></div></li>
+    <li><div>В терминале, в папке <span class="code-chip">lesson-23</span>: <span class="code-chip">streamlit run memes/app.py</span></div></li>
+    <li><div>Выберите шаблон и поменяйте текст — мем обновится сам</div></li>
+    <li><div>Нажмите «⬇️ Скачать PNG» и откройте скачанный файл</div></li>
+  </ol>
+  <div class="ek-note">Ключ и <span class="code-chip">.env</span> сегодня не нужны: генератор не обращается к нейросети. Терминал со <span class="code-chip">streamlit run</span> не закрывайте.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Момент для К3 и К4: первый мем готов, и сделала его программа. Пусть каждый поменяет шаблон и текст — страница перезапускается после каждого изменения, и мем собирается заново из того, что сейчас в полях. Скачанный файл откройте вместе: это PNG того же размера, что шаблон, — 1200 на 900 у кота. Теперь опыт: пусть ученики впишут сверху «Когда DeepSeek написал код с первого раза». Буквы стали шире картинки: размер шрифта — десятая часть высоты, а длину текста каркас не проверяет. Надпись вылезает за края — так и должно быть, это следующая правка. Окно на слайде — набросок.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Первый результат</div>
+    <h2>Мем на странице — <span class="acc">и в файле</span></h2>
+  </div>
+  <div class="term">
+    <div class="term-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">БРАУЗЕР</span></div>
+    <div class="term-body" style="font-size:19px;line-height:1.5">🖼️ Генератор мемов                       http://localhost:8501
+Шаблон: [ cat.jpg ▾ ]   (превью шаблона)
+Верхний текст: [ Когда код ]
+Нижний текст:  [ заработал ]
+(мем)               КОГДА КОД
+               кот на шаблоне cat.jpg
+                   ЗАРАБОТАЛ
+[ ⬇️ Скачать PNG ]</div>
+  </div>
+  <p>Поменяйте текст или шаблон — мем соберётся заново. А теперь впишите длинную фразу: надпись вылезет за края. Это починит правка 1.</p>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Проговорите по строкам. copy — рисуем на копии: шаблон, открытый программой, остаётся чистым. Draw — кисть для копии. Размер шрифта — десятая часть высоты: у кота 1200 на 900 это 90 пикселей, у вертикальной картинки высотой 1200 — 120. Отступ — сороковая часть высоты. x — середина ширины, с якорями ma и md это и есть «по центру». Внизу — скачивание. BytesIO — объект, который ведёт себя как файл, но живёт в памяти. save пишет в него PNG, а getvalue отдаёт байты кнопке. Формат указываем явно: у BytesIO нет имени с расширением, а без формата Pillow не поймёт, в каком виде сохранять. mime — подсказка браузеру: это картинка PNG. on_click со значением ignore — скачивание без перезапуска страницы. Даже без него мем бы не потерялся: он собирается заново из полей при каждом запуске скрипта.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор кода</div>
+    <h2>Мем рисуется <span class="acc">на копии</span> и скачивается из памяти</h2>
+  </div>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="max-height:none;font-size:17px;line-height:1.45;font-variant-ligatures:none"><span class="kw">def</span> make_meme(img, top, bottom):  <span class="cm"># подписи сверху и снизу на копии картинки</span>
+    img = img.copy()
+    draw = ImageDraw.Draw(img)
+    size = img.height // 10  <span class="cm"># размер шрифта — 1/10 высоты</span>
+    font = ImageFont.truetype(str(FONT), size)
+    margin = img.height // 40  <span class="cm"># отступ от края</span>
+    x = img.width // 2  <span class="cm"># середина по ширине</span>
+    …
+…
+buf = io.BytesIO()  <span class="cm"># «файл» в памяти, а не на диске</span>
+meme.save(buf, format=<span class="st">"PNG"</span>)  <span class="cm"># в BytesIO формат указываем явно</span>
+st.download_button(<span class="st">"⬇️ Скачать PNG"</span>, data=buf.getvalue(), file_name=<span class="st">"meme.png"</span>,
+                   mime=<span class="st">"image/png"</span>, on_click=<span class="st">"ignore"</span>)</div>
+  </div>
+  <div class="ek-note" style="font-size:18px">Размер и отступ — доли высоты, а не пиксели: так подпись выглядит одинаково и на маленьком шаблоне, и на большом.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой момент для К1 и К4. На уроке 22 картинка-аватарка ложилась файлом в папку, а в базу — её имя. В облаке Streamlit такие файлы не гарантированы: после перезапуска они могут пропасть. Сегодня иначе. Мем нигде не хранится: при каждом клике программа заново открывает шаблон, собирает мем в памяти, показывает его и отдаёт кнопке. Закрыли вкладку — мема больше нет, но он и не нужен: программа соберёт его снова из шаблона и текста. Поэтому генератор можно спокойно публиковать: ему нечего терять в облаке, и на сервере не копятся чужие картинки. Это же правило пригодится в правке 4: своё фото программа тоже обработает в памяти и на диск не запишет. Спросите группу: а если бы мы сохраняли каждый мем файлом в папку memes, что было бы с генератором по публичной ссылке через неделю? Ответ: папка разрасталась бы чужими мемами, а в облаке они ещё и могли бы пропасть в любой момент.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Момент урока</div>
+    <h2>Мем живёт <span class="acc">в памяти</span>, а не в папке</h2>
+  </div>
+  <div class="vs" style="margin-top:20px">
+    <div class="vs-col vs-col--plain">
+      <h4>Урок 22 (было)</h4>
+      <p>Аватарка — файл в папке <span class="code-chip">avatars</span>, а имя файла — в базе. В облаке такие файлы могут пропасть.</p>
+      <p class="note">Хранить и беречь.</p>
+    </div>
+    <div class="vs-col vs-col--win">
+      <h4>Урок 23 (стало)</h4>
+      <p>Мем собирается заново при каждом клике: <span class="code-chip">st.image</span> показывает его, <span class="code-chip">BytesIO</span> отдаёт кнопке. На диск — ничего.</p>
+      <p class="note">Облаку нечего терять.</p>
+    </div>
+  </div>
+  <div class="ek-note"><span class="code-chip">BytesIO</span> — «файл» в памяти: в него можно сохранить картинку через <span class="code-chip">save</span>, а потом взять байты через <span class="code-chip">getvalue()</span>.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Почините у всех, у кого сможете: дальше правки дописывают этот файл. Ошибку ученик присылает текстом в чат группы или показывает экран. Команда streamlit не найдена — значит, папка со скриптами Python не в путях системы; python -m streamlit запускает тот же Streamlit через Python, как на прошлых уроках. Ошибка про on_click: значение ignore у кнопки скачивания есть не во всех версиях Streamlit. Без него ничего не ломается: после скачивания страница перезапустится, а мем соберётся заново из полей. Ошибка в строке с TEMPLATES или iterdir — программа не нашла папку шаблонов. Проверьте в проводнике VS Code, что путь — lesson-23/memes/templates; если нет — повторите шаги слайда 7. cannot open resource — нет файла шрифта по пути из FONT: опечатка, другой регистр букв или путь не от HERE. Надпись за краями — это не ошибка, а повод для правки 1. use_container_width — так DeepSeek иногда пишет по старой привычке: параметр ещё работает, но помечен устаревшим; правильно — ширина числом или width со значением stretch. Если правка сломала файл и за 2 минуты не чинится — пришлите в чат группы копию этапа, как в заметке слайда 2. Непонятную ошибку целиком — в тот же чат DeepSeek.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Если каркас не запустился</div>
+    <h2>Типичные ситуации <span class="acc">с генератором</span></h2>
+  </div>
+  <div class="kv">
+    <div class="kv-row" style="padding:10px 4px"><div class="k" style="text-transform:none;font-size:17px">Терминал не знает команду <span class="code-chip" style="white-space:normal">streamlit</span></div><div class="v" style="font-size:18px">Запустите так: <span class="code-chip">python -m streamlit run memes/app.py</span></div></div>
+    <div class="kv-row" style="padding:10px 4px"><div class="k" style="text-transform:none;font-size:17px">Ошибка со словом <span class="code-chip" style="white-space:normal">on_click</span> у кнопки</div><div class="v" style="font-size:18px">Скорее всего, у вас более старая версия Streamlit. В тот же чат: «Убери у download_button параметр on_click. Верни весь файл»</div></div>
+    <div class="kv-row" style="padding:10px 4px"><div class="k" style="text-transform:none;font-size:17px">Ошибка в строке с <span class="code-chip" style="white-space:normal">TEMPLATES</span> или <span class="code-chip" style="white-space:normal">iterdir</span></div><div class="v" style="font-size:18px">Нет папки <span class="code-chip">memes/templates</span>: архив распакован не туда</div></div>
+    <div class="kv-row" style="padding:10px 4px"><div class="k" style="text-transform:none;font-size:17px"><span class="code-chip" style="white-space:normal">OSError: cannot open resource</span></div><div class="v" style="font-size:18px">Путь к шрифту: <span class="code-chip">FONT</span> должен идти от <span class="code-chip">HERE</span>, а файл — лежать в <span class="code-chip">memes/fonts</span></div></div>
+    <div class="kv-row" style="padding:10px 4px"><div class="k" style="text-transform:none;font-size:17px">Надпись вылезает за края</div><div class="v" style="font-size:18px">Так и должно быть в каркасе: размер — 1/10 высоты. Это чинит правка 1</div></div>
+  </div>
+  <div class="ek-note" style="font-size:16px;padding:10px 16px">В коде <span class="code-chip">use_container_width</span> — устаревший параметр: попросите <span class="code-chip">st.image(meme, width=500)</span>. Если порт занят, Streamlit возьмёт следующий — адрес смотрите в строке <span class="code-chip">Local URL</span>.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К3, около 6 минут. Пришлите промпт в чат группы — ученики отправляют его в тот же чат DeepSeek. Пока DeepSeek печатает файл, переходите к разбору на следующем слайде. Идея правки: программа сама подбирает размер, как человек, который пишет плакат. Сначала пробует самый крупный шрифт; если строка не влезает — переносит слова; если строк больше трёх или слово всё равно шире картинки — берёт шрифт поменьше. И так, пока не влезет. 92% ширины — чтобы по бокам остались поля. Ширину меряем вместе с обводкой: обводка добавляет пиксели с обеих сторон, и без неё в расчёте края букв вылезли бы за поле. Меряем методом textbbox — старого textsize в новом Pillow нет. Два шрифта: Russo One — широкий и жирный, PT Sans Narrow — узкий, в строку влезет больше букв. Оба с кириллицей. Цвет выбирается палитрой: st.color_picker отдаёт строку вида #FFFFFF, и Pillow принимает её как цвет. По умолчанию — белый. Слайдеры с целыми числами — потому что размер шрифта и обводка в пикселях целые.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 1 · текст влезает</div>
+    <h2>Длинная фраза <span class="acc">сама влезает</span> в картинку</h2>
+  </div>
+  <p>Программа измерит строку, уменьшит шрифт и перенесёт слова — максимум на 3 строки.</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">Правка 1: длинный текст должен сам влезать в картинку.
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Вместо FONT: FONTS = HERE / "fonts"; FONT_FILES = {"Russo One": "RussoOne-Regular.ttf", "PT Sans Narrow": "PT_Sans-Narrow-Web-Bold.ttf"}
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- text_width(draw, text, font, stroke): left, top, right, bottom = draw.textbbox((0, 0), text, font=font, stroke_width=stroke); верни right - left
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- wrap(draw, text, font, max_w, stroke): перенос по словам — слово идёт в последнюю строку, если с ним она не шире max_w, иначе начинает новую. Верни список строк
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- fit_text(draw, text, font_file, max_size, max_w, stroke): for size in range(max_size, 11, -2): font = ImageFont.truetype(str(FONTS / font_file), size); lines = wrap(draw, text, font, max_w, stroke); строк не больше 3 и каждая не шире max_w — break. Верни font, lines
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- make_meme(img, top, bottom, font_file, max_size, stroke, color): на img.copy(); w, h = img.size; max_w = w * 0.92; margin = h // 40. Для пар (top, (w // 2, margin), "ma") и (bottom, (w // 2, h - margin), "md"): текст .strip().upper(), не пустой — font, lines = fit_text(…) и draw.text(xy, "\n".join(lines), font=font, fill=color, anchor=anchor, align="center", stroke_width=stroke, stroke_fill="black")
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В сайдбаре под полями текста: font_name = st.selectbox("Шрифт", list(FONT_FILES)); max_size = st.slider("Наибольший размер", 20, 200, 100); stroke = st.slider("Толщина обводки", 0, 10, 4); color = st.color_picker("Цвет текста", "#FFFFFF"). Передай их в make_meme, шрифт — как FONT_FILES[font_name]
+</span><span style="display:block;padding-left:0;margin-top:3px">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К3. wrap идёт по словам: пробует дописать слово к последней строке и меряет, что вышло. Влезло — оставляет, не влезло — начинает новую строку. Первое слово всегда начинает первую строку. fit_text — цикл по размерам сверху вниз через 2. На каждом размере открываем шрифт, раскладываем слова и проверяем два условия: строк не больше трёх и каждая не шире 92% картинки. Оба выполнены — break, выходим с этим шрифтом. Если не влезло даже на размере 12 — функция вернёт самый мелкий вариант: при наших 60 символах так почти не бывает. Строки склеиваются переносом строки, и Pillow рисует их одной надписью: align со значением center выравнивает каждую строку по центру, а якоря ma и md работают и для нескольких строк — верх первой строки и низ последней. Попросите проверить фразу со слайда, она 57 символов. Потом — шрифт PT Sans Narrow: он узкий, поэтому с той же фразой размер, скорее всего, выйдет крупнее. Обводка 10 — буквы станут чуть мельче: обводка входит в ширину. Попросите написать в чат группы, сколько строк вышло у фразы. Если надпись всё равно вылезает — проверьте, что в text_width передан stroke_width и что max_w — это ширина, умноженная на 0.92.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор правки 1</div>
+    <h2>Шрифт <span class="acc">уменьшается</span>, пока текст не влезет</h2>
+  </div>
+  <p><span class="code-chip">fit_text</span> пробует размеры от наибольшего вниз через 2: 100, 98, 96… На каждом <span class="code-chip">wrap</span> раскладывает слова по строкам.</p>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">def wrap(draw, text, font, max_w, stroke):  # перенос по словам
+    lines = []
+    for word in text.split():
+        if lines and text_width(draw, lines[-1] + " " + word, font, stroke) &lt;= max_w:
+            lines[-1] = lines[-1] + " " + word  # влезло — в ту же строку
+        else:
+            lines.append(word)  # не влезло — новая строка
+    return lines
+
+def fit_text(draw, text, font_file, max_size, max_w, stroke):  # уменьшаем шрифт, пока текст не влезет
+    for size in range(max_size, 11, -2):  # 100, 98, 96… — сверху вниз
+        font = ImageFont.truetype(str(FONTS / font_file), size)
+        lines = wrap(draw, text, font, max_w, stroke)
+        if len(lines) &lt;= 3 and all(text_width(draw, line, font, stroke) &lt;= max_w for line in lines):
+            break  # влезло: не больше 3 строк, каждая не шире max_w
+    return font, lines</div>
+  </div>
+  <div class="ek-note">Проверьте: «Когда DeepSeek написал код с первого раза и он запустился» ляжет в 2–3 строки и не коснётся краёв. Сравните оба шрифта и толщину обводки 0 и 10.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К2 и К4, около 6 минут. Пришлите промпт в чат группы. Пока DeepSeek печатает, объясните задачу. У каждой соцсети свои удобные размеры, а шаблоны у нас какие угодно: кот широкий, собака вертикальная. Есть два способа загнать картинку в чужую рамку. Первый — обрезать: картинка заполняет весь кадр, а лишнее по краям отрезается. Второй — вписать: картинка целиком, а пустое место — полосы цвета полей. Pillow умеет оба одной строкой: ImageOps.fit и ImageOps.pad. Размеры — словарь FORMATS, None значит «как есть». Цвет полей — та же палитра, что у текста. Главное — порядок: сначала формат, потом текст. Если бы подпись рисовалась до обрезки, обрезка по центру могла бы срезать её верх и низ. Строка с размером под кнопкой — чтобы видеть, что формат сработал.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 2 · формат для соцсетей</div>
+    <h2>Квадрат, пост, история — <span class="acc">из одного шаблона</span></h2>
+  </div>
+  <p>Три наших формата: квадрат, вертикальный пост и история во весь экран телефона. Сначала формат, потом текст.</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">Правка 2: формат для соцсетей. Сначала меняем формат, потом пишем текст — так обрезка его не заденет.
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Импорт ImageOps рядом с Image. FORMATS = {"Как есть": None, "Квадрат 1080×1080": (1080, 1080), "Пост 1080×1350": (1080, 1350), "История 1080×1920": (1080, 1920)}
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- to_format(img, size, how, pad_color): size is None — верни img. how == "Обрезать по центру" — верни ImageOps.fit(img, size, method=Image.Resampling.LANCZOS), иначе верни ImageOps.pad(img, size, method=Image.Resampling.LANCZOS, color=pad_color)
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В сайдбаре под цветом текста: fmt = st.selectbox("Формат", list(FORMATS)); how = st.radio("Как подогнать", ["Обрезать по центру", "Вписать с полями"]); pad_color = st.color_picker("Цвет полей", "#000000")
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- meme = make_meme(to_format(img, FORMATS[fmt], how, pad_color), …) — остальные аргументы как были. Под кнопкой «Скачать PNG»: st.caption(f"Размер: {meme.width}×{meme.height}")
+</span><span style="display:block;padding-left:0;margin-top:3px">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К2. fit — «Resizes and crops»: меняет размер и обрезает до нужных пропорций, центр остаётся в кадре. pad — вписывает картинку целиком и заливает пустые поля цветом. Обе возвращают новую картинку, шаблон не меняется. Опыт: кот 1200 на 900 — широкий. В квадрат при обрезке он потеряет немного боков, а в историю 1080 на 1920 — почти всё по бокам: останется середина. При вписывании кот целиком, а сверху и снизу — широкие полосы. Попросите переключить все три формата и оба способа и написать в чат группы, какой вариант для истории лучше и почему. Правильного ответа нет: обрезка — для картинок, где главное в центре, поля — когда важна вся картинка. Подпись в любом формате целая: текст рисуется после формата. Под кнопкой — размер, например 1080×1920: формат сработал.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор правки 2</div>
+    <h2>Обрезать или вписать — <span class="acc">одна строка</span></h2>
+  </div>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">def to_format(img, size, how, pad_color):  # формат для соцсетей
+    if size is None:  # «Как есть» — без изменений
+        return img
+    if how == "Обрезать по центру":
+        return ImageOps.fit(img, size, method=Image.Resampling.LANCZOS)
+    return ImageOps.pad(img, size, method=Image.Resampling.LANCZOS, color=pad_color)</div>
+  </div>
+  <div class="vs" style="margin-top:16px">
+    <div class="vs-col vs-col--plain">
+      <h4>Обрезать по центру · <span class="code-chip">ImageOps.fit</span></h4>
+      <p>Картинка заполняет весь кадр, лишнее по краям срезается.</p>
+      <p class="note">Кот в истории 1080×1920 потеряет бока.</p>
+    </div>
+    <div class="vs-col vs-col--win">
+      <h4>Вписать с полями · <span class="code-chip">ImageOps.pad</span></h4>
+      <p>Картинка видна целиком, пустое место — полосы цвета полей.</p>
+      <p class="note">Ничего не потеряно, но есть поля.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К2, около 7 минут вместе с разбором. Пришлите промпт в чат группы целиком — обе части, со слайдов 25 и 26, одним сообщением или файлом, как решили в пробной встрече. На слайдах он разбит, только чтобы его было видно. Промпт начинается словами «Правка 3: слои», а заканчивается словами «Верни весь файл.». Идея слоёв. В графических редакторах картинка собирается из слоёв, как из прозрачных плёнок: на одной стикер, на другой полоса, а снизу фото. Программа делает так же. Первая часть — стикер. Стикер — PNG с прозрачным фоном, convert с RGBA гарантирует, что у него есть альфа. Ширина — процент от ширины мема, высота — по пропорциям стикера, чтобы очки не сплющились. Положение — тоже в процентах: 0 — у левого или верхнего края, 100 — у правого или нижнего, 50 — посередине; так стикер не уедет за картинку. Стикер кладём на отдельный полностью прозрачный слой размером с мем, а слой — поверх картинки функцией alpha_composite: она смешивает пиксели с учётом прозрачности. В сайдбаре — выбор стикера из папки stickers, «Нет» — без стикера, три слайдера и слайдер полосы: 0 — полосы нет. Пока DeepSeek печатает, покажите вторую часть — слайд 26.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 3 · часть 1/2 · слои</div>
+    <h2>Стикер — <span class="acc">на прозрачном слое</span></h2>
+  </div>
+  <p>Слой — как прозрачная плёнка поверх картинки. На одной — стикер, на другой — тёмная полоса под текстом. На слайдах промпт в двух частях, а в чате группы — целиком: отправьте его в DeepSeek одним сообщением.</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">Правка 3: слои — стикер и полупрозрачная полоса под текстом. Мем остаётся PNG.
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- STICKERS = HERE / "stickers". add_sticker(img, path, size_pct, x_pct, y_pct): sticker = Image.open(path).convert("RGBA"); w = img.width * size_pct // 100; h = round(sticker.height * w / sticker.width); sticker = sticker.resize((w, h), Image.Resampling.LANCZOS); x = (img.width - w) * x_pct // 100; y = (img.height - h) * y_pct // 100; layer = Image.new("RGBA", img.size, (0, 0, 0, 0)); layer.paste(sticker, (x, y)); верни Image.alpha_composite(img.convert("RGBA"), layer)
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В сайдбаре под цветом полей: sticker = st.selectbox("Стикер", ["Нет"] + sorted(p.name for p in STICKERS.iterdir() if p.suffix.lower() == ".png")); s_size = st.slider("Размер стикера, % ширины", 10, 80, 30); s_x = st.slider("Стикер по X, %", 0, 100, 50); s_y = st.slider("Стикер по Y, %", 0, 100, 50); band = st.slider("Тёмная полоса под текстом, %", 0, 100, 0)</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Это вторая часть того же промпта: отдельно в чат группы её не присылайте. Полоса. Сначала программа считает шрифт и строки для обеих надписей — так же, как в правке 1, — но пока не рисует. Это нужно, чтобы знать, где будет текст. textbbox даёт рамку надписи: левый, верхний, правый и нижний край. По этой рамке на прозрачной плёнке рисуем чёрный прямоугольник на всю ширину, с запасом margin сверху и снизу. Его прозрачность — из слайдера: 50% превращаются в альфу 127 — фон просвечивает наполовину. Плёнку кладём поверх картинки, и только потом рисуем текст — новой кистью, на новой картинке. Последний пункт — порядок слоёв: формат, стикер, полоса, текст. Мем теперь в режиме RGBA, поэтому он остаётся PNG: в JPEG картинку с прозрачностью не сохранить.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 3 · часть 2/2 · то же сообщение</div>
+    <h2>Полоса под текстом — <span class="acc">и текст поверх</span></h2>
+  </div>
+  <div class="prompt-card">
+    <span class="pc-tag">Продолжение · то же сообщение</span>
+    <div class="pc-text" style="font-size:16px;line-height:1.3;font-variant-ligatures:none;"><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- make_meme получает последним аргументом band и начинает с img = img.convert("RGBA"). Сначала для каждого текста считает font и lines и складывает в список blocks кортеж (xy, "\n".join(lines), font, anchor). Если band &gt; 0: overlay = Image.new("RGBA", img.size, (0, 0, 0, 0)); для каждого блока box = draw.textbbox(xy, текст, font=font, anchor=anchor, align="center", stroke_width=stroke) и ImageDraw.Draw(overlay).rectangle((0, box[1] - margin, w, box[3] + margin), fill=(0, 0, 0, band * 255 // 100)); потом img = Image.alpha_composite(img, overlay) и draw = ImageDraw.Draw(img). Текст рисуй последним, по blocks, как раньше
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Слои по порядку: meme = to_format(…); если sticker != "Нет" — meme = add_sticker(meme, STICKERS / sticker, s_size, s_x, s_y); потом meme = make_meme(meme, …, band)
+</span><span style="display:block;padding-left:0;margin-top:3px">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+  <div class="ek-note">Порядок слоёв: картинка в формате → стикер → полоса → текст. Текст — последним, поэтому стикер и полоса его не закроют.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К2. Пройдите по строкам. Стикер открываем в режиме RGBA — с прозрачностью. Ширина — процент ширины мема, высота — по пропорции стикера. Положение: (ширина мема минус ширина стикера) — это свободное место; процент от него и есть отступ слева. При 0% стикер у левого края, при 100% — у правого, и за картинку он не уходит. Image.new с цветом (0, 0, 0, 0) — плёнка, где каждый пиксель прозрачный. paste без маски просто копирует пиксели стикера на плёнку, вместе с их прозрачностью. alpha_composite кладёт плёнку на картинку: где на плёнке прозрачно — видна картинка, где очки — видны очки. Опыт: стикер glasses.png, размер 30%, X 50, Y около 30 — очки на морде кота. Потом полоса 50% — подписи на полупрозрачной тёмной полосе. Видимый результат правки — кот в очках с подписью на полосе; попросите прислать в чат группы слово «очки», когда получилось. Мем теперь RGBA, и st.image сам показывает такую картинку как PNG. Если после правки красная ошибка cannot write mode RGBA as JPEG — где-то мем сохраняется в JPEG: попросите DeepSeek сохранять только PNG.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор правки 3</div>
+    <h2>Стикер на плёнке, <span class="acc">плёнка — поверх</span></h2>
+  </div>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">def add_sticker(img, path, size_pct, x_pct, y_pct):  # стикер — отдельным прозрачным слоем
+    sticker = Image.open(path).convert("RGBA")
+    w = img.width * size_pct // 100  # ширина стикера — процент ширины картинки
+    h = round(sticker.height * w / sticker.width)  # высота — по пропорции
+    sticker = sticker.resize((w, h), Image.Resampling.LANCZOS)
+    x = (img.width - w) * x_pct // 100  # 0% — у левого края, 100% — у правого
+    y = (img.height - h) * y_pct // 100  # 0% — у верхнего края, 100% — у нижнего
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))  # полностью прозрачный слой
+    layer.paste(sticker, (x, y))
+    return Image.alpha_composite(img.convert("RGBA"), layer)  # слой поверх картинки</div>
+  </div>
+  <div class="ek-note">Полоса — тот же приём: на прозрачной плёнке чёрный прямоугольник с альфой <span class="code-chip">band * 255 // 100</span>. 50% — альфа 127: кот сквозь полосу виден.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К4 и К2. С 44-й минуты её делают все, кто не публикует; кто публикует — сделает её после публикации или дома. Пришлите промпт в чат группы. Пока DeepSeek печатает, объясните идеи. Источник — переключатель: шаблон или своя картинка. Пока файл не загружен, программа вежливо просит его и останавливается — без красных ошибок. Размер файла проверяет код: 5 МБ хватит для фото с телефона, а большие файлы на публичной ссылке нам не нужны. Фото с телефона может открыться боком: телефон сохраняет фото как есть, а в данные камеры дописывает, как его держали. exif_transpose читает эту запись и поворачивает картинку. Потом уменьшаем до 1600 пикселей по длинной стороне: мему больше не нужно, и всё работает быстрее. Строка thumbnail — без «img =»: эта ловушка была на слайде 6. Если файл — не картинка, которую знает Pillow, программа скажет об этом по-русски. Фото для опыта — своё фото питомца, еды или предметов; у кого нет — любой шаблон из templates, загруженный как своя картинка.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 4 · своя картинка</div>
+    <h2>Мем <span class="acc">из своего фото</span></h2>
+  </div>
+  <p>Своя картинка — JPG или PNG до 5 МБ, без людей и документов. Программа повернёт фото, как держали телефон, и уменьшит его.</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">Правка 4: своя картинка вместо шаблона. На диск ничего не сохраняй.
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Импорт UnidentifiedImageError из PIL. MAX_MB = 5; MAX_SIDE = 1600
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- load_upload(up): up is None — st.info("Загрузите картинку в сайдбаре: JPG или PNG") и st.stop(). up.size &gt; MAX_MB * 1024 * 1024 — st.error("Файл больше 5 МБ — выберите поменьше") и st.stop(). В try: img = Image.open(up); img = ImageOps.exif_transpose(img); img = img.convert("RGB"); except UnidentifiedImageError — st.error("Не удалось открыть файл. Нужен JPG или PNG") и st.stop(). Потом img.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS) — без присваивания: thumbnail меняет картинку сам и возвращает None. Верни img
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В сайдбаре первым: source = st.radio("Картинка", ["Шаблон", "Своя картинка"]). «Шаблон» — selectbox и превью, как было. «Своя картинка» — up = st.file_uploader("JPG или PNG, до 5 МБ", type=["png", "jpg", "jpeg"]) и под ним st.caption("Без людей и документов. Программа не сохраняет картинку: мем собирается в памяти")
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- После сайдбара: если source == "Шаблон" — img = Image.open(TEMPLATES / name).convert("RGB"), иначе img = load_upload(up)
+</span><span style="display:block;padding-left:0;margin-top:3px">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К2 и К4. up.size — размер файла в байтах; 5 МБ — это 5 × 1024 × 1024 байт. Сам Streamlit пропустил бы файл до 200 МБ, поэтому свой предел проверяем в коде. Image.open читает картинку прямо из загруженного файла в памяти — на диск ничего не пишется. exif_transpose поворачивает фото по записи камеры и убирает эту запись, чтобы картинку не повернули второй раз. UnidentifiedImageError — Pillow не узнал формат. Так бывает с переименованным файлом и, скорее всего, с фото HEIC с iPhone: Pillow без дополнений их не открывает. Ставить дополнения не будем — просто сохраните фото как JPEG. Фильтр расширений у загрузчика — только подсказка, а не защита, поэтому проверка формата в коде нужна. thumbnail уменьшает картинку на месте, сохраняя пропорции, и возвращает None — поэтому без присваивания. Фото с телефона на 12 мегапикселей — это около 12 миллионов пикселей; у Pillow защитный предел — почти 90 миллионов, так что ошибки не будет. И ещё одно: Pillow при сохранении не копирует данные камеры — например, место съёмки, — если его об этом не попросить. Значит, в скачанный PNG-мем они не попадут; это понадобится на уроках 25 и 28. А в самом файле фото эти данные остаются. Поэтому свои фото в публичный репозиторий не загружаем — ни сегодня, ни дома: в генераторе по ссылке своё фото делают мемом через «Своя картинка». Правила фото — красная рамка: прочитайте вслух. На публичной ссылке загруженное фото уходит на сервер облака, наша программа его не сохраняет, но чужие фото туда всё равно не загружаем.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор правки 4</div>
+    <h2>Проверить, повернуть, <span class="acc">уменьшить</span></h2>
+  </div>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">    if up.size &gt; MAX_MB * 1024 * 1024:
+        st.error("Файл больше 5 МБ — выберите поменьше")
+        st.stop()
+    try:
+        img = Image.open(up)
+        img = ImageOps.exif_transpose(img)  # повернуть так, как держали телефон
+        img = img.convert("RGB")
+    except UnidentifiedImageError:  # это не JPG и не PNG
+        st.error("Не удалось открыть файл. Нужен JPG или PNG")
+        st.stop()
+    img.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)  # меняет img сам, вернёт None
+    return img</div>
+  </div>
+  <div class="ek-note ek-note--red">Фото людей — только с их согласия, а в публичный генератор — никогда. Документы, экраны с личными данными, адреса, номера машин, школьная форма — нельзя. Чужие фото по публичной ссылке не загружаем.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К4, около 8–10 минут вместе с шагами публикации. Её делают те, у кого правка 3 заработала до 44-й минуты и кто помнит вход в GitHub и Streamlit Cloud. Как только первый напишет об этом в чат группы, пришлите туда этот промпт и файл publikaciya.txt (пункт 6 подготовки). Сразу за ними отправьте отдельным сообщением подпись: «Выше — правка 5, публикация, только для тех, у кого работает правка 3. Остальные продолжают свою правку». Отдельным — чтобы подпись не скопировали в DeepSeek вместе с промптом. Правку 4 публикующие сделают после публикации или дома: новую версию app.py на GitHub можно загрузить позже. Всей группе слайды 30–31 покажите на 48-й минуте, около минуты на оба. Промпт — в тот же чат DeepSeek. Правка необычная: код не меняется. DeepSeek проверяет три вещи, а вы объясняете, зачем. Пути. В облаке программа запускается из корня репозитория, а не из папки memes, поэтому всё, что не построено от HERE, там не найдётся. Диск. Файлы, которые приложение пишет в облаке, Streamlit хранить не обещает, а у нас запись и не нужна: мем живёт в памяти. Пакеты. Облако ставит пакеты по списку из requirements.txt. Streamlit там уже есть, а Pillow приходит вместе с ним, но строка pillow не мешает и учит правилу: что импортируешь — то и перечисли. Ожидаемый ответ: все пути от HERE, на диск ничего не пишется, пакеты — streamlit и PIL, то есть pillow; requirements.txt из двух строк. Если DeepSeek нашёл путь не от HERE — пусть ученик попросит исправить его и вернуть весь файл. Ключа нет, поэтому и Secrets не нужны: это самая простая публикация курса.">
+<div class="sl-body" style="gap:10px">
+    <div>
+      <div class="q-label">Правка 5 · публикация · для успевающих</div>
+      <h2>Генератор <span class="acc">по ссылке</span>: готовим к облаку</h2>
+    </div>
+    <p style="font-size:17px;line-height:1.4;margin:0">Для тех, у кого работают правки 1–3 и есть вход в GitHub и Streamlit Cloud. Код не меняем — только проверяем пути и готовим список пакетов. Аккаунтов нет или входите впервые — начните с блока «Первый раз?» в <span class="code-chip">publikaciya.txt</span>.</p>
+    <div class="prompt-card prompt-card--copy" style="margin-top:12px;padding:16px 24px 14px">
+      <span class="pc-tag">→ В тот же чат</span>
+      <div class="pc-text" style="font-size:17px;line-height:1.45;margin-top:4px;font-variant-ligatures:none">Правка 5: готовлю генератор к публикации на Streamlit Community Cloud. Код не меняй — проверь его и ответь коротким списком:
+1) Все ли пути к папкам и файлам строятся от HERE = Path(__file__).parent? Покажи строки, где это не так
+2) Пишет ли программа что-нибудь на диск? save должен быть только в BytesIO
+3) Какие пакеты, кроме стандартных модулей Python, импортирует app.py?
+Потом дай содержимое requirements.txt без версий, по пакету на строку: streamlit и pillow. Ключ и Secrets не нужны: генератор не обращается к AI.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Шаги — те же, что в файле publikaciya.txt: успевающие идут по нему, остальная группа видит слайд на 48-й минуте. Аккаунты GitHub и Streamlit Cloud — с урока 10. У кого их нет или кто на share.streamlit.io ещё ни разу не входил, тот начинает с блока «Первый раз?»: он первый в publikaciya.txt, его текст — в конце этой заметки. Кто опережает, но аккаунтов у него нет, может завести их на уроке; не успевает — публикует дома. Пароли на демонстрации экрана не вводим: перед входом в аккаунт ученик выключает демонстрацию. Шаг 1: файл рядом с app.py, две строки, каждая на своей строке. Шаг 2: значок «+» — вверху справа на любой странице GitHub. Имя репозитория — латиница, цифры, дефис; лучше ник и слово memes. Репозиторий публичный: иначе одноклассники не откроют приложение. «Add README» включаем, чтобы в новом репозитории точно было меню «Add file». Шаг 3. Перед загрузкой — проверка, она есть в publikaciya.txt под шагом 3, текст такой: «Перед загрузкой откройте папку memes/templates: в ней должны быть только файлы из memes.zip. Свои фото и картинки в репозиторий не загружаем: его видят все, а в файле фото с телефона, кроме картинки, могут храниться данные камеры — например, место съёмки. Свои картинки уже лежат в templates — перенесите их в папку lesson-23: в проводнике Windows — Ctrl+X, потом Ctrl+V в lesson-23; в Finder — откройте lesson-23 во втором окне и перетащите картинки в это окно мышью. Проверьте: в templates остались только файлы из memes.zip, а ваши картинки лежат в lesson-23 рядом с папкой memes. После публикации верните их в templates». Спросит ученик, почему теперь мышью можно, — ответьте: на слайде 7 правило было только для папки из загрузок, а здесь каждый перенос сразу сверяют глазами. Своё фото в генераторе по ссылке делают мемом через «Своя картинка»: программа собирает мем в памяти, а в скачанный PNG данные камеры не попадают. Окно загрузки принимает перетаскивание файлов и папок мышью из проводника или Finder; перетаскиваем два файла и три папки. Именно перетаскиваем, а не выбираем через ссылку «choose your files»: что она делает с папками, в документации не сказано. После загрузки проверьте глазами: на странице репозитория видны папки templates, stickers и fonts, а внутри — картинки и шрифты с файлами лицензий. Сохраняются ли папки при перетаскивании, в документации GitHub тоже не написано — вы проверили это на подготовке (пункт 3). Если файлы легли в корень репозитория без папок — запасной путь: для каждой из трёх папок по два действия. Первое: «Add file» → «Create new file», в поле имени — имя папки, косая черта и имя одного текстового файла из неё: templates/sources.txt, stickers/sources.txt или fonts/RussoOne-OFL.txt. Косая черта в имени создаёт папку. В поле текста вставьте содержимое этого файла: откройте его в VS Code, Ctrl+A и Ctrl+C, на GitHub — Ctrl+V (на Mac — Cmd); затем «Commit changes». Второе: откройте новую папку на странице репозитория, «Add file» → «Upload files», перетащите остальные файлы этой папки из memes, «Commit changes» — и снова откройте папку: файлы должны лежать в ней. Что загрузка со страницы папки кладёт файлы именно в неё, документация GitHub не обещает, поэтому проверка обязательна. Файлы, которые раньше легли в корень, генератору не мешают: он берёт картинки и шрифты только из папок. Этот же запасной путь — в publikaciya.txt под шагом 3. Кнопка коммита может называться «Commit changes» или «Propose changes» — жмите ту, что на экране; ветку оставляйте предложенную. Если GitHub просит включить двухфакторную защиту — приложение-аутентификатор на телефоне ученика или родителя; если это затягивается — публикация дома, ДЗ 1. Шаг 4: при первом входе — «Continue to sign-in», затем «Continue with GitHub» и форма с кнопкой «I accept»; это есть и в блоке «Первый раз?». Если Streamlit не видит репозиторий — «Workspaces» в левом верхнем углу, «Connect GitHub account», «Authorize streamlit». Поля формы — по смыслу: репозиторий, ветка, путь к файлу; файл в корне репозитория, поэтому путь — просто app.py. Можно и проще: открыть app.py на GitHub, скопировать адрес страницы и вставить его в «Paste GitHub URL». Поле «App URL» — короткий адрес: латиница, от 6 до 63 символов. Занято — добавьте цифры. Без него адрес будет длинным и с логином GitHub внутри. В «Advanced settings» Python version не трогайте, Secrets оставьте пустыми. Шаг 5: в документации финальная кнопка описана по-разному — жмите кнопку запуска, которая на экране, один раз. Первый запуск обычно занимает несколько минут; пока ждут, пусть делают правку 4. Шаг 6: ссылка открывается без входа в аккаунт — у любого, у кого она есть. Поэтому ссылку — только родным и на уроке в чат группы. Пусть автор пришлёт её в чат группы — для демо слайда 36. Приложение без посетителей засыпает через 12 часов; кто откроет ссылку, разбудит его кнопкой «Yes, get this app back up!» и немного подождёт. Обновить генератор, например после правки 4, — пункт «Обновить генератор» в конце publikaciya.txt: загрузить новый app.py в тот же репозиторий тем же путём и открыть app.py на GitHub — после правки 4 в нём есть функция load_upload. Заменяет ли загрузка файл с тем же именем, документация GitHub не пишет: это вы проверили на подготовке (пункт 3). Новую версию с GitHub приложение подхватит само. Публикация не получилась — не страшно: обязательный результат урока — генератор на компьютере, публикация — ДЗ 1. Ошибки облака — слайд 34. Блок «Первый раз?» — первый в publikaciya.txt, на «вы», текст такой. «Первый раз? Нет аккаунтов GitHub и Streamlit Cloud с урока 10 или на share.streamlit.io вы ещё не входили — начните отсюда. Нужна своя почта, в которую вы можете зайти: на неё придёт письмо от GitHub, а потом по ней же Streamlit заведёт ваш аккаунт. Одноразовая почта не подойдёт. Своей почты нет — публикацию пропустите: генератор работает и на вашем компьютере, покажите его дома родным, а на уроке 24 скажите преподавателю, что ссылки нет. Откройте github.com/signup и следуйте подсказкам на экране: понадобятся почта, пароль и имя пользователя. Имя пользователя — латинские буквы, цифры и дефис, без пробелов; дефис не в начале и не в конце. Занято — добавьте цифру. Имя видно всем, а если не заполнить поле App URL, попадёт и в ссылку на приложение: фамилию и школу в имени не пишите. Пароль — от 8 символов, среди них цифра и строчная буква, или от 15 любых. Запомните его и никому не присылайте. При регистрации GitHub попросит подтвердить почту: откройте письмо от GitHub и сделайте то, что в нём написано. Не откладывайте — подтвердите почту до публикации. Письма нет — загляните в „Спам“. Не нашли — на GitHub откройте Settings → Emails и нажмите „Resend verification email“: придёт письмо со ссылкой, она действует 24 часа. Сайт пишет „This email can't be used“ — возьмите другую почту. Пишет „We couldn't create your account“ — откройте сайт в другом браузере или отключите расширения браузера и повторите попытку позже. Первый вход в Streamlit Cloud: share.streamlit.io → „Continue to sign-in“ → „Continue with GitHub“ → войдите в GitHub и подтвердите запрос → в форме аккаунта „I accept“. Потом подключите GitHub: „Workspaces“ в левом верхнем углу → „Connect GitHub account“ → „Authorize streamlit“. Без этого Streamlit не увидит ваш репозиторий ник-memes». Пункт «Обновить генератор» — последний в publikaciya.txt, текст такой. «Обновить генератор, например после правки 4: на GitHub в репозитории ник-memes „Add file“ → „Upload files“ → перетащите новый app.py из memes → „Commit changes“. Потом щёлкните app.py на странице репозитория: после правки 4 в нём есть строка def load_upload. Там старый код — напишите об этом преподавателю на уроке 24. Новый — откройте ссылку на генератор и обновите страницу: в сайдбаре появится вариант „Своя картинка“. Ещё нет — подождите немного и обновите снова».">
+<div class="sl-body" style="gap:10px;padding-top:44px;padding-bottom:44px">
+    <div>
+      <div class="q-label">Правка 5 · публикация · шаги</div>
+      <h2>Репозиторий на GitHub — <span class="acc">ссылка</span> от Streamlit</h2>
+    </div>
+    <ol class="steps steps--tight" style="gap:6px">
+      <li style="padding:9px 18px;font-size:17px;line-height:1.3"><span>В <span class="code-chip">memes</span> создайте файл <span class="code-chip">requirements.txt</span> — две строки: <span class="code-chip">streamlit</span> и <span class="code-chip">pillow</span></span></li>
+      <li style="padding:9px 18px;font-size:17px;line-height:1.3"><span>На GitHub: «+» → «New repository» → имя <span class="code-chip">ник-memes</span> (вместо «ник» — ваш ник латиницей), публичный, «Add README» → «Create repository»</span></li>
+      <li style="padding:9px 18px;font-size:17px;line-height:1.3"><span>«Add file» → «Upload files»: перетащите мышью из <span class="code-chip">memes</span> файлы <span class="code-chip">app.py</span>, <span class="code-chip">requirements.txt</span> и папки <span class="code-chip">templates</span>, <span class="code-chip">stickers</span>, <span class="code-chip">fonts</span> → «Commit changes». Проверьте: на странице репозитория видны папки <span class="code-chip">templates</span>, <span class="code-chip">stickers</span>, <span class="code-chip">fonts</span></span></li>
+      <li style="padding:9px 18px;font-size:17px;line-height:1.3"><span>На share.streamlit.io: «Create app» → «Yup, I have an app» → репозиторий <span class="code-chip">ник-memes</span>, путь к файлу <span class="code-chip">app.py</span>; в поле «App URL» — <span class="code-chip">ник-memes</span></span></li>
+      <li style="padding:9px 18px;font-size:17px;line-height:1.3"><span>Кнопка запуска (Deploy) — и ждите несколько минут. Secrets не нужны</span></li>
+      <li style="padding:9px 18px;font-size:17px;line-height:1.3"><span>Откройте <span class="code-chip">https://ник-memes.streamlit.app</span> на телефоне и сделайте мем</span></li>
+    </ol>
+    <div class="ek-note ek-note--red" style="font-size:17px;line-height:1.4;padding:10px 20px">Репозиторий видят все. Загружаем только <span class="code-chip">app.py</span>, <span class="code-chip">requirements.txt</span> и папки из <span class="code-chip">memes.zip</span>. Свои фото и картинки, <span class="code-chip">warmup.py</span> и <span class="code-chip">out</span> — нет. Имя репозитория и адрес — ник, а не имя и фамилия.</div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Вопрос на К1. Дайте 30 секунд и попросите ответить в чат группы тремя словами: где красная, где синяя, где надпись. Частая ошибка — «надпись вверху»: так было бы в математике, где y растёт вверх. На экране и в Pillow — вниз. Вторая частая ошибка — «синяя справа внизу»: у неё y равен нулю, значит, это верхний край. Разберите якорь: md — середина по горизонтали и низ надписи; поэтому надпись стоит над точкой (600, 870), а не под ней, и не выходит за картинку. Так устроена нижняя подпись в нашем генераторе: x — середина ширины, y — высота минус отступ.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Проверка · вопрос 1</div>
+      <h2>Где окажутся <span class="acc">точки и надпись</span>?</h2>
+    </div>
+    <div class="quiz-box" style="margin-top:10px">
+      <span class="q-num">Вопрос 1</span>
+      <p class="q-text" style="font-size:30px;line-height:1.45">Картинка — 1200×900. Программа ставит красную точку в <span class="code-chip" style="font-size:1em">(0, 0)</span>, синюю — в <span class="code-chip" style="font-size:1em">(1199, 0)</span>, а надпись рисует в точке <span class="code-chip" style="font-size:1em">(600, 870)</span> с якорем <span class="code-chip" style="font-size:1em">"md"</span>. Где окажутся точки и надпись?</p>
+      <div class="quiz-answer">
+        <button class="quiz-btn" type="button">Показать ответ</button>
+        <div class="quiz-reveal" style="font-size:22px;line-height:1.45">
+          <p>Красная — в левом верхнем углу, синяя — в правом верхнем: отсчёт идёт от левого верхнего угла, <span class="code-chip" style="font-size:1em">x</span> растёт вправо. Надпись — внизу по центру: <span class="code-chip" style="font-size:1em">y</span> растёт вниз, 870 — почти у нижнего края, а якорь <span class="code-chip" style="font-size:1em">"md"</span> ставит в эту точку середину нижнего края надписи.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Вопрос на К3. Дайте 30 секунд, попросите ответить в чат группы одной фразой: «в шрифте нет…». Свяжите с разминкой: в builtin.png надпись та же, а русских букв нет — то, что вы видели на подготовке (пункт 1), квадратики или пустота, — а запятая и цифра 6, скорее всего, на месте. Значит, программа работает, а у шрифта просто нет рисунков этих букв. Anton — популярный мемный шрифт, DeepSeek может его предложить; в его наборе символов только латиница, расширенная латиница и вьетнамский. Как выбирать шрифт: у бесплатных шрифтов в описании есть список алфавитов — нужен cyrillic, кириллица. И лицензия: OFL позволяет положить файл в проект и в публичный репозиторий, если рядом лицензия. Сегодня такие шрифты уже лежат в fonts.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Проверка · вопрос 2</div>
+      <h2>Вместо букв <span class="acc">квадратики</span>: почему?</h2>
+    </div>
+    <div class="quiz-box" style="margin-top:10px">
+      <span class="q-num">Вопрос 2</span>
+      <p class="q-text" style="font-size:28px;line-height:1.45">Вика нашла красивый шрифт Anton и попросила DeepSeek подставить его в генератор. Программа не упала, английский текст выглядит отлично, а вместо «КОГДА КОД ЗАРАБОТАЛ» на меме — квадратики или пустота. Почему? Что делать?</p>
+      <div class="quiz-answer">
+        <button class="quiz-btn" type="button">Показать ответ</button>
+        <div class="quiz-reveal" style="font-size:22px;line-height:1.45">
+          <p>Буквы рисует файл шрифта, а в Anton русских букв нет — только латиница и вьетнамский. Нарисовать букву, которой в файле нет, Pillow не может. То же было в <span class="code-chip" style="font-size:1em">builtin.png</span>: во встроенном шрифте Pillow русских букв, похоже, тоже нет. Нужен шрифт с кириллицей и свободной лицензией — как Russo One и PT Sans Narrow в папке <span class="code-chip" style="font-size:1em">fonts</span>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пройдите сверху вниз. RGBA в JPEG: после правки 3 мем в режиме с прозрачностью, а JPEG прозрачность не хранит — Pillow отказывается и пишет режим прямо в ошибке. Лечится сохранением в PNG или переводом в RGB, тогда прозрачность пропадёт. «Не удалось открыть файл» — это наша же проверка из правки 4; если её нет, на странице будет красная UnidentifiedImageError. Фото с iPhone в формате HEIC Pillow, скорее всего, не откроет: на iPhone можно сохранить или отправить фото как JPEG. NoneType после правки 4 — DeepSeek всё-таки написал img = img.thumbnail: в img оказался None, и следующая строка падает. Облако. cannot open resource — шрифт не нашёлся: его не загрузили, он лёг не в папку fonts или имя файла отличается хотя бы одной большой буквой. На Windows такое могло работать: там регистр в именах файлов не важен, а в облаке Linux — важен. FileNotFoundError про templates — папки не доехали до GitHub; если файлы легли в корень репозитория без папок, нужен запасной путь из заметки слайда 31. ModuleNotFoundError в облаке — app.py импортирует пакет, которого нет в requirements.txt. Streamlit и Pillow там есть и без этого файла, поэтому у нашего генератора так бывает, только если DeepSeek добавил новый импорт, например в ДЗ. Пусть ученик допишет пакет строкой в requirements.txt и загрузит файл тем же путём, что app.py. Если правка сломала файл и за 2 минуты не чинится — пришлите в чат группы копию этапа, как в заметке слайда 2.">
+<div class="sl-body" style="gap:8px;padding-top:44px;padding-bottom:48px">
+    <div>
+      <div class="q-label">Отладка</div>
+      <h2>Почему генератор <span class="acc">капризничает</span></h2>
+    </div>
+    <div class="kv" style="margin-top:0">
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25"><span class="code-chip" style="font-size:16px;white-space:normal;overflow-wrap:anywhere">OSError: cannot write mode RGBA as JPEG</span></div><div class="v" style="font-size:18px;line-height:1.3">Картинку с прозрачностью сохраняют в JPEG. Нужен PNG — или сначала <span class="code-chip">convert("RGB")</span></div></div>
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25">«Не удалось открыть файл…» или <span class="code-chip" style="font-size:16px;white-space:normal;overflow-wrap:anywhere">UnidentifiedImageError</span></div><div class="v" style="font-size:18px;line-height:1.3">Это не JPG и не PNG: например, HEIC с iPhone или переименованный файл. Сохраните фото как JPEG</div></div>
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25"><span class="code-chip" style="font-size:16px;white-space:normal;overflow-wrap:anywhere">AttributeError: 'NoneType' object has no attribute …</span></div><div class="v" style="font-size:18px;line-height:1.3">Где-то <span class="code-chip">img = img.thumbnail(…)</span>: <span class="code-chip">thumbnail</span> возвращает <span class="code-chip">None</span>. Уберите <span class="code-chip">img =</span></div></div>
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25">В облаке <span class="code-chip" style="font-size:16px;white-space:normal;overflow-wrap:anywhere">OSError: cannot open resource</span></div><div class="v" style="font-size:18px;line-height:1.3">Шрифта нет в репозитории или имя отличается регистром: в облаке Linux, <span class="code-chip">RussoOne</span> и <span class="code-chip">russoone</span> — разные файлы</div></div>
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:18px;line-height:1.25">В облаке <span class="code-chip" style="font-size:16px;white-space:normal;overflow-wrap:anywhere">FileNotFoundError</span> про <span class="code-chip" style="font-size:16px;white-space:normal;overflow-wrap:anywhere">templates</span></div><div class="v" style="font-size:18px;line-height:1.3">Папки не загрузились на GitHub: в репозитории должны быть видны <span class="code-chip">templates</span>, <span class="code-chip">stickers</span>, <span class="code-chip">fonts</span></div></div>
+    </div>
+    <div class="ek-note" style="font-size:17px;line-height:1.4;padding:10px 18px"><span class="code-chip">ModuleNotFoundError</span> в облаке — <span class="code-chip">app.py</span> импортирует пакет, которого нет в <span class="code-chip">requirements.txt</span>: допишите строку и загрузите файл. Загрузили новый <span class="code-chip">app.py</span> на GitHub — приложение обновится само, обновите страницу. Непонятную ошибку — целиком в тот же чат DeepSeek.</div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пять привычек урока — дайте сделать скриншот слайда. Первая — правило всего модуля: программа меняет копию, оригинал остаётся нетронутым; на уроках 25 и 28 так же будем готовить фото. Вторая — шрифт: свой файл в проекте, с кириллицей и лицензией, иначе в облаке квадратики или ошибка. Третья — форматы: прозрачность хранит только PNG. Четвёртая — порядок слоёв: текст рисуем последним. Пятая — про публикацию: в публичный репозиторий попадает только то, что можно показывать всем, — код и раздаточные файлы из memes.zip: шаблоны без людей, стикеры и шрифты с файлами лицензий. Свои фото и картинки туда не кладём: в файле фото с телефона, кроме картинки, могут храниться данные камеры — например, место съёмки. В генераторе по ссылке своё фото делают мемом через «Своя картинка»: мем собирается в памяти, и в скачанный PNG данные камеры не попадают. Имя репозитория и адрес видят все, поэтому в них ник, а не имя и фамилия.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Запомните</div>
+      <h2>Привычки <span class="acc">мастера картинок</span></h2>
+    </div>
+    <div class="kv" style="margin-top:8px">
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">01 · Меняем копию</div><div class="v" style="font-size:20px;line-height:1.45">Оригинал остаётся целым: результат — новый файл в <span class="code-chip">out</span> или картинка в памяти.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">02 · Шрифт — файл в проекте</div><div class="v" style="font-size:20px;line-height:1.45">С русскими буквами и с лицензией рядом. Системного шрифта в облаке может не оказаться.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">03 · Прозрачность — только PNG</div><div class="v" style="font-size:20px;line-height:1.45"><span class="code-chip">RGBA</span> в JPEG не сохранить: фото — JPEG, мем со слоями — PNG.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">04 · Текст — последним</div><div class="v" style="font-size:20px;line-height:1.45">Сначала формат, потом слои, текст поверх: обрезка и стикер его не испортят.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">05 · Публично — только то, что можно всем</div><div class="v" style="font-size:20px;line-height:1.45">Код и файлы из <span class="code-chip">memes.zip</span>. Свои фото — через «Своя картинка», не в репозиторий. Ник вместо имени.</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Демо около 4 минут: начните на 53-й минуте и закончите не позже 57-й — на слайде 37 нужно время, чтобы каждый сохранил файлы ДЗ. Сначала спросите в чате группы, у кого генератор уже открывается по ссылке. Есть — это главный вариант, автор — он. Остановите свою демонстрацию, чтобы автор включил свою, а после демо снова покажите слайды. Автор показывает не весь экран, а только окно браузера со своим генератором. До ссылки напомните правила: фразы — без обидного и без имён реальных людей, фото людей не загружаем, чужие фото — тоже. Автор присылает ссылку в чат группы. Двое-трое одноклассников, кто готов, открывают её в своём браузере, выбирают шаблон, пишут свою фразу, пробуют формат и стикер, скачивают мем и присылают картинку или скриншот в чат группы. Если приложение спит — кнопка «Yes, get this app back up!» и немного подождать. Остальные смотрят на экран автора и пишут в чат группы, что видят. Главное, что видно: один генератор, разные люди в разных домах, у каждого свой мем — программа работает на сервере для каждого отдельно, и никто никому не мешает. Это и есть К4. Опубликованного генератора у учеников нет — пришлите в чат группы ссылку на свой эталон (пункт 3 подготовки) и проведите то же: одноклассники делают мемы по вашей ссылке, а свою ссылку получат после ДЗ 1. Облако не открывается — запасной вариант по видеосвязи: автор, у которого готовы правки 1–3, показывает окно браузера с генератором на своём компьютере, одноклассник диктует фразу, шаблон, формат и стикер, автор вводит, все видят мем; демонстрация не включилась — проведите то же на своём экране в lesson-23-demo (пункт 4). У кого чего-то нет — по чек-листу видно, что доделать дома: промпты правок и шаги публикации будут в lesson23-dz.txt, его вы пришлёте на следующем слайде.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Чек-лист</div>
+      <h2>Что должно быть к <span class="acc">53-й минуте</span></h2>
+    </div>
+    <div class="grid-2">
+      <div class="info-card" style="padding:20px 26px;font-size:19px">
+        <h3 style="font-size:24px;margin-bottom:12px;color:var(--ek-green-deep)">Обязательно · на компьютере</h3>
+        <ul class="clean" style="gap:12px;font-size:19px">
+          <li style="font-size:19px"><span><span class="code-chip">warmup.py</span>: четыре картинки в <span class="code-chip">memes/out</span></span></li>
+          <li style="font-size:19px"><span>Мем из шаблона, «Скачать PNG» работает</span></li>
+          <li style="font-size:19px"><span>Длинная фраза влезает, шрифт и цвет меняются</span></li>
+          <li style="font-size:19px"><span>Квадрат, пост и история</span></li>
+          <li style="font-size:19px"><span>Стикер и полупрозрачная полоса</span></li>
+        </ul>
+      </div>
+      <div class="info-card" style="padding:20px 26px;font-size:19px">
+        <h3 style="font-size:24px;margin-bottom:12px;color:var(--ek-violet-deep)">Для успевающих</h3>
+        <ul class="clean" style="gap:12px;font-size:19px">
+          <li style="font-size:19px"><span>Своя картинка: JPG или PNG до 5 МБ</span></li>
+          <li style="font-size:19px"><span>Репозиторий <span class="code-chip">ник-memes</span> на GitHub</span></li>
+          <li style="font-size:19px"><span>Генератор открывается по ссылке, даже на телефоне</span></li>
+          <li style="font-size:19px"><span>Не успели — шаги в <span class="code-chip">lesson23-dz.txt</span></span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="ek-note ek-note--green" style="font-size:18px">Демо: автор присылает ссылку в чат группы, двое-трое одноклассников делают мем у себя и присылают картинку в чат группы.</div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="ДЗ примерно на 30 минут. Кто заводит аккаунты с нуля, тому понадобится больше времени: пусть начнёт с задания 1, потом сделает задание 3, а задание 2 — если останется время. Первым делом пришлите в чат группы файл lesson23-dz.txt (пункт 5 подготовки): после звонка чат группы пропадёт, а файла слайдов у учеников нет. В нём текст ДЗ с этого слайда, все промпты урока и шаги публикации — по ним дома доделывают то, что не успели. Попросите каждого до конца звонка скачать файл, скопировать его в lesson-23 через проводник Windows или Finder и написать в чат группы «+». Тому, кто вошёл в звонок позже, пришлите файл ещё раз. Генератор по ссылке — обязательное задание: ссылка понадобится на уроке 24, а на уроке 27 станет QR-кодом. Дома ссылку отправляют только родным, а одноклассникам — на уроке 24, в чат группы: генератор по ней откроет любой, у кого она есть. Кто не успел, сначала делает правку 4 — её промпт в файле, — а потом публикует: в репозиторий уходит уже генератор с вариантом «Своя картинка». Публикуют по шагам из файла — тем же, что на слайде 31. У кого аккаунтов GitHub и Streamlit Cloud нет, тот начинает с блока «Первый раз?» в начале шагов публикации; своей почты нет — публикацию пропускает и на уроке 24 говорит вам, что ссылки нет. Кто опубликовал на уроке, делает правку 4 и обновляет генератор по пункту «Обновить генератор» в конце шагов публикации: загружает новый app.py в тот же репозиторий через «Add file» → «Upload files» и открывает app.py на GitHub — в нём должна быть функция load_upload. После коммита приложение обновится само. Не получилось опубликовать — пусть запишут, на каком шаге застряли: разберём на уроке 24. Свои шаблоны: картинки — в memes/templates, имена строчными латинскими буквами, без людей. В репозиторий свои шаблоны не загружаем — ни фото, ни рисунки: репозиторий видят все, а в файле фото с телефона, кроме картинки, могут храниться данные камеры — например, место съёмки. Кто положил их в templates до публикации, перед загрузкой папки переносит их из templates — это проверка под шагом 3 в шагах публикации. Кнопку «Случайный шаблон» пусть попросят у DeepSeek сами; если появится ошибка про session_state — вставить её в тот же чат. Шаблон из фото с телефона может встать боком: вариант «Шаблон» открывает файл без поворота по данным камеры, а вариант «Своя картинка» поворачивает. На этот случай в lesson23-dz.txt под карточками — «Подсказка к заданию 2», на «вы», текст такой. «Подсказка к заданию 2. Свои шаблоны положите в memes/templates: имена строчными латинскими буквами, расширение .jpg или .png. В репозиторий их не загружайте. Шаблон из фото с телефона встал боком — отправьте в тот же чат DeepSeek: „Шаблоны открывай так же, как свою картинку в load_upload: поверни через ImageOps.exif_transpose и уменьши через thumbnail до MAX_SIDE. Остальной код не меняй. Верни весь файл.“». Бонус — функцию уменьшения и квадрата из разминки перенести в соцсеть урока 22, для аватарок или картинок в постах. Картинки, которых нет: три идеи мемов, для которых нет шаблона, — описать словами в ideas.txt: кто, что делает, где, в каком стиле. Разбор — на слайде 3 урока 24: две-три ссылки открывают все, потом — свои шаблоны. А идеи из ideas.txt станут первыми промптами для нейросети-художника: картинку, которой нет, на уроке 24 нарисует нейросеть.">
+<div class="sl-body" style="gap:8px">
+    <div>
+      <div class="q-label">Домашнее задание · около 30 минут</div>
+      <h2>Ссылка, <span class="acc">свои шаблоны</span> и картинки, которых нет</h2>
+    </div>
+    <p style="font-size:17px;line-height:1.35;margin:0">Сохраните до конца звонка файл <span class="code-chip">lesson23-dz.txt</span> из чата группы: в нём всё ДЗ, все промпты урока и шаги публикации.</p>
+    <div class="grid-3" style="gap:12px">
+      <div class="info-card" style="padding:14px 18px;font-size:16px">
+        <h3 style="font-size:21px;margin-bottom:6px">Генератор по ссылке</h3>
+        <p style="font-size:16px;line-height:1.38">Не успели — сначала правка 4, потом публикация по шагам из файла; нет аккаунтов — с блока «Первый раз?». Ссылку откройте на телефоне и сохраните в <span class="code-chip">lesson-23/link.txt</span> — для уроков 24 и 27. Опубликовали на уроке — правка 4 и новый <span class="code-chip">app.py</span> на GitHub.</p>
+      </div>
+      <div class="info-card" style="padding:14px 18px;font-size:16px">
+        <h3 style="font-size:21px;margin-bottom:6px">Свои шаблоны</h3>
+        <p style="font-size:16px;line-height:1.38">2 своих шаблона без людей в <span class="code-chip">memes/templates</span>: фото питомца, еды или предметов, свой рисунок. В репозиторий их не загружаем. Добавьте кнопку «Случайный шаблон». Бонус: «уменьшить и вырезать квадрат» — в соцсеть урока 22.</p>
+      </div>
+      <div class="info-card" style="padding:14px 18px;font-size:16px">
+        <h3 style="font-size:21px;margin-bottom:6px">Картинки, которых нет</h3>
+        <p style="font-size:16px;line-height:1.38">Придумайте 3 мема, для которых не нашлось шаблона. Для каждого опишите картинку в <span class="code-chip">lesson-23/ideas.txt</span>: кто, что делает, где, в каком стиле.</p>
+      </div>
+    </div>
+    <div class="ek-note ek-note--red" style="font-size:16px;line-height:1.4;padding:10px 18px">Без фото людей и документов. Ссылку — только родным и на уроке в чат группы. В репозиторий — только <span class="code-chip">app.py</span>, <span class="code-chip">requirements.txt</span> и папки из <span class="code-chip">memes.zip</span>: свои шаблоны остаются на компьютере.</div>
+  </div>
+</section>
+
+<section class="slide slide--green"
+  data-notes="Закройте урок. Главная мысль: картинка — это сетка пикселей, и программа меняет её так же уверенно, как текст, — по правилам и для любой картинки сразу. Вторая: буквы рисует файл шрифта, поэтому шрифт с кириллицей и лицензией лежит в проекте. Третья: мем живёт в памяти, поэтому генератор безопасно публиковать. Напомните про ДЗ: опубликовать генератор и сохранить ссылку, свои шаблоны без людей и три идеи картинок в ideas.txt; файл lesson23-dz.txt — в папке lesson-23. Похвалите группу: первый проект модуля 6 готов. На уроке 24 картинки, которых нет среди шаблонов, нарисует нейросеть по вашим описаниям.">
+<div class="sl-orbit">
+    <i class="sl-ring"></i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:75px;top:20px;width:150px;height:150px;transform:rotate(-10deg)"><use href="#ek-i-trophy"/></svg>
+    <i class="sl-letter" style="left:466px;top:13px;width:78px;height:78px;--fs:36px">P</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1040px;top:15px;width:130px;height:130px;transform:rotate(12deg)"><use href="#ek-i-heart"/></svg>
+    <i class="sl-letter" style="left:68px;top:268px;width:100px;height:100px;--fs:46px">L</i>
+    <i class="sl-letter" style="left:1137px;top:327px;width:95px;height:95px;--fs:44px">I</i>
+    <i class="sl-letter" style="left:300px;top:590px;width:70px;height:70px;--fs:32px">E</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:102px;top:532px;width:125px;height:125px;transform:rotate(-15deg)"><use href="#ek-i-star"/></svg>
+    <i class="sl-letter" style="left:726px;top:613px;width:78px;height:78px;--fs:36px">X</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1045px;top:540px;width:110px;height:110px;transform:rotate(8deg)"><use href="#ek-i-gem"/></svg>
+  </div>
+  <div class="cover-center">
+    <div class="bubble">
+      <h1>До встречи<br>на уроке 24!</h1>
+      <p>Сегодня программа сама уменьшала, обрезала и подписывала картинки — и получился генератор мемов, а кто успел, открыл его по ссылке. На уроке 24 картинку, которой нет, нарисует нейросеть.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="notes" id="notes">
+  <div class="notes__header">Заметки преподавателя &middot; N — скрыть</div>
+  <div class="notes__body" id="notesBody">—</div>
+</div>
+
+<div class="hint"><kbd>←</kbd><kbd>→</kbd> слайды &middot; <kbd>N</kbd> заметки &middot; <kbd>F</kbd> весь экран</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="ek-i-trophy" viewBox="0 0 100 100"><path fill="currentColor" d="M24 16h52v12h8c6 0 10 4 10 10 0 15-11 25-23 27-3 5-8 9-14 10v8h14c4 0 7 3 7 7v4H22v-4c0-4 3-7 7-7h14v-8c-6-1-11-5-14-10C17 63 6 53 6 38c0-6 4-10 10-10h8V16zM24 36h-7c-2 0-4 2-4 4 0 8 5 15 12 18-1-5-1-10-1-16v-6zM76 36v6c0 6 0 11-1 16 7-3 12-10 12-18 0-2-2-4-4-4h-7z"/></symbol>
+<symbol id="ek-i-heart" viewBox="0 0 100 100"><path fill="currentColor" d="M50 88C28 72 10 56 10 38 10 24 21 14 34 14c6 0 12 3 16 8 4-5 10-8 16-8 13 0 24 10 24 24 0 18-18 34-40 50z"/></symbol>
+<symbol id="ek-i-star" viewBox="0 0 100 100"><path fill="currentColor" d="M50 8l12 27 29 3-22 20 6 29-25-15-25 15 6-29L9 38l29-3z"/></symbol>
+<symbol id="ek-i-gem" viewBox="0 0 100 100"><path fill="currentColor" d="M30 12h40l18 24-38 52L12 36zM36 20l-12 16h20zM64 20l-8 16h20zM50 22l-9 14h18zM26 44l20 30-8-30zM62 44l-8 30 20-30zM46 44h8l-4 26z"/></symbol>
+</defs></svg>
+
+<script>
+/* ============ Автомасштаб сцены ============ */
+(function(){
+  'use strict';
+  var stage = document.getElementById('deck');
+  function fit(){
+    var w = window.innerWidth, h = window.innerHeight;
+    if (!w || !h) return;
+    var s = Math.min(w / 1320, h / 780);
+    if (document.fullscreenElement) s = Math.min(w / 1280, h / 720);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+    stage.style.borderRadius = document.fullscreenElement ? '0' : '18px';
+  }
+  window.addEventListener('resize', fit);
+  document.addEventListener('fullscreenchange', fit);
+  fit();
+})();
+
+/* ============ Навигация по слайдам ============ */
+(function(){
+  'use strict';
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var total = slides.length;
+  var idx = 0;
+  document.getElementById('total').textContent = total;
+
+  var progressEl = document.getElementById('progress');
+  var currentEl = document.getElementById('current');
+  var notesPanel = document.getElementById('notes');
+  var notesBody = document.getElementById('notesBody');
+
+  slides.forEach(function(s, i){
+    if (s.classList.contains('slide--content')) s.setAttribute('data-page', i + 1);
+  });
+
+  function render(){
+    slides.forEach(function(s, i){
+      s.classList.remove('active', 'prev');
+      if (i === idx) s.classList.add('active');
+      else if (i < idx) s.classList.add('prev');
+    });
+    progressEl.style.width = ((idx + 1) / total * 100).toFixed(2) + '%';
+    currentEl.textContent = idx + 1;
+    notesBody.textContent = slides[idx].getAttribute('data-notes') || '—';
+  }
+
+  function go(n){ idx = Math.max(0, Math.min(total - 1, n)); render(); }
+  function next(){ go(idx + 1); }
+  function prev(){ go(idx - 1); }
+
+  document.addEventListener('keydown', function(e){
+    var active = document.activeElement;
+    if (active && (active.isContentEditable || active.tagName === 'TEXTAREA' || active.tagName === 'INPUT')) return;
+    switch (e.key){
+      case 'ArrowRight': case 'PageDown': case ' ':
+        e.preventDefault(); next(); break;
+      case 'ArrowLeft': case 'PageUp':
+        e.preventDefault(); prev(); break;
+      case 'Home': e.preventDefault(); go(0); break;
+      case 'End': e.preventDefault(); go(total - 1); break;
+      case 'f': case 'F': case 'а': case 'А':
+        e.preventDefault();
+        if (!document.fullscreenElement){ if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
+        else if (document.exitFullscreen) document.exitFullscreen();
+        break;
+      case 'n': case 'N': case 'т': case 'Т':
+        e.preventDefault(); notesPanel.classList.toggle('active'); break;
+      case 'Escape':
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+        notesPanel.classList.remove('active'); break;
+    }
+  });
+
+  var tx = 0, ty = 0;
+  document.addEventListener('touchstart', function(e){ tx = e.changedTouches[0].screenX; ty = e.changedTouches[0].screenY; }, { passive: true });
+  document.addEventListener('touchend', function(e){
+    var dx = e.changedTouches[0].screenX - tx, dy = e.changedTouches[0].screenY - ty;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)){ if (dx < 0) next(); else prev(); }
+  }, { passive: true });
+
+  document.addEventListener('click', function(e){
+    if (e.target.closest('a,button,input,textarea,code,pre,[contenteditable],.code-win,.term,.prompt-card,.quiz-box,.notes')) return;
+    var x = e.clientX, w = window.innerWidth;
+    if (x < w * 0.25) prev();
+    else if (x > w * 0.75) next();
+  });
+
+  render();
+})();
+
+/* ============ Квизы: показать ответ ============ */
+(function(){
+  'use strict';
+  Array.prototype.slice.call(document.querySelectorAll('.quiz-btn')).forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var box = btn.closest('.quiz-box');
+      var reveal = box && box.querySelector('.quiz-reveal');
+      if (!reveal) return;
+      var shown = reveal.classList.toggle('show');
+      btn.textContent = shown ? 'Скрыть ответ' : 'Показать ответ';
+    });
+  });
+})();
+</script>
+</body>
+</html>

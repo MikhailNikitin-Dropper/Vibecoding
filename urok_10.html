@@ -793,13 +793,13 @@ st.caption(<span class="st">"Спрашивай что угодно — отве
   <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="chip">GitHub</span><span class="chip chip--gray">requirements.txt</span><span class="chip chip--green">Streamlit Cloud</span></div>
   <div class="prompt-card prompt-card--copy" style="margin-top:10px">
     <span class="pc-tag">→ В тот же чат</span>
-    <div class="pc-text">Подготовь к публикации: залей проект на GitHub, добавь requirements.txt (streamlit, requests), задеплой на Streamlit Cloud (share.streamlit.io). Ключ DeepSeek положи в Secrets и читай в код так: API_KEY = st.secrets["DEEPSEEK_KEY"]. Дай пошаговую инструкцию. Верни весь файл.</div>
+    <div class="pc-text">Подготовь к публикации: залей проект на GitHub, добавь requirements.txt (streamlit, requests), задеплой на Streamlit Cloud (share.streamlit.io). Ключ DeepSeek положи в Secrets. В коде сначала бери ключ из .env: API_KEY = os.getenv("DEEPSEEK_KEY"), а если там пусто — из st.secrets["DEEPSEEK_KEY"]. Дай пошаговую инструкцию. Верни весь файл.</div>
   </div>
 </div>
 </section>
 
 <section class="slide slide--content"
-  data-notes="Ключевой слайд урока. Подчеркните главное: app.py попадает на публичный GitHub, значит ключ в коде увидят все. Имя переменной сквозное — API_KEY: та же, что в ask_deepseek. В облаке ключ берётся из st.secrets, локально — из os.getenv (файл .env). На Streamlit Cloud секрет кладут в раздел Secrets в формате toml. Если это пропустить, ученики могут случайно опубликовать ключ.">
+  data-notes="Ключевой слайд урока. Подчеркните главное: app.py попадает на публичный GitHub, значит ключ в коде увидят все. Имя переменной сквозное — API_KEY: та же, что в ask_deepseek. Локально ключ берётся из os.getenv (файл .env), в облаке — из st.secrets. Порядок важен: сначала .env, и только если там пусто — st.secrets. Если наоборот, на компьютере без файла .streamlit/secrets.toml приложение падает с ошибкой «No secrets found…». На Streamlit Cloud секрет кладут в раздел Secrets в формате toml. Если это пропустить, ученики могут случайно опубликовать ключ.">
 <div class="sl-body">
   <div>
     <div class="q-label">Разбор кода</div>
@@ -810,9 +810,10 @@ st.caption(<span class="st">"Спрашивай что угодно — отве
     <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
     <div class="code-body"><span class="kw">import</span> os
 <span class="kw">import</span> streamlit <span class="kw">as</span> st
-
-<span class="cm"># в облаке — из Secrets, локально — из .env</span>
-API_KEY = st.secrets.get(<span class="st">"DEEPSEEK_KEY"</span>) <span class="kw">or</span> os.getenv(<span class="st">"DEEPSEEK_KEY"</span>)</div>
+<span class="cm"># на компьютере — из .env, в облаке — из Secrets</span>
+API_KEY = os.getenv(<span class="st">"DEEPSEEK_KEY"</span>)
+<span class="kw">if</span> <span class="kw">not</span> API_KEY:
+    API_KEY = st.secrets[<span class="st">"DEEPSEEK_KEY"</span>]</div>
   </div>
   <p>Сам ключ живёт в панели Streamlit Cloud, в разделе <span class="hl">Secrets</span>, в формате <span class="code-chip">toml</span>:</p>
   <div class="code-win">
@@ -907,7 +908,7 @@ API_KEY = st.secrets.get(<span class="st">"DEEPSEEK_KEY"</span>) <span class="kw
   <div class="kv">
     <div class="kv-row"><div class="k">01 · Streamlit = Python как сайт</div><div class="v">Виджеты <span class="code-chip">st.title</span>, <span class="code-chip">st.chat_input</span>, <span class="code-chip">st.write</span> рисуют страницу — HTML писать не нужно.</div></div>
     <div class="kv-row"><div class="k">02 · Память — в session_state</div><div class="v">Streamlit перезапускает весь скрипт. Историю чата храним в <span class="code-chip">st.session_state</span>, иначе она стирается.</div></div>
-    <div class="kv-row"><div class="k">03 · Ключ — не в коде</div><div class="v">Всегда в Secrets, читаем через <span class="code-chip">st.secrets["DEEPSEEK_KEY"]</span>. На GitHub попадает только код.</div></div>
+    <div class="kv-row"><div class="k">03 · Ключ — не в коде</div><div class="v">На компьютере — в <span class="code-chip">.env</span>, в облаке — в Secrets (<span class="code-chip">st.secrets["DEEPSEEK_KEY"]</span>). На GitHub попадает только код.</div></div>
     <div class="kv-row"><div class="k">04 · requirements.txt</div><div class="v">Список библиотек, чтобы Streamlit Cloud их поставил. Без него — <span class="code-chip">ModuleNotFoundError</span>.</div></div>
     <div class="kv-row"><div class="k">05 · Публикация = ссылка</div><div class="v">GitHub плюс Streamlit Cloud дают свою ссылку — сайт открывается с любого устройства.</div></div>
   </div>

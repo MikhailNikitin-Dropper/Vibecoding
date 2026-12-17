@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Урок 24 — AI рисует картинки по описанию | Eduson Kids</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+/* ============ Дизайн-токены Eduson Kids ============ */
+:root{
+  --ek-violet:#8C7FF6; --ek-violet-soft:#A79EF9; --ek-violet-deep:#6F61E8; --ek-violet-bg:#F0EEFE;
+  --ek-green:#3DF79D; --ek-green-soft:#7BF9BD; --ek-green-mint:#C9F7E3; --ek-green-pale:#E7FDF2; --ek-green-deep:#0FBF6E;
+  --ek-ink:#17171C; --ek-gray:#8F8F98; --ek-gray-light:#EFEFF2; --ek-line:#E3E3EA;
+  --ek-red:#FF6B6B; --ek-red-soft:#FF8A8A; --ek-red-deep:#E04848; --ek-red-pale:#FFECEC;
+  --f-head:'Inter Tight','Inter','Segoe UI',system-ui,sans-serif;
+  --f-body:'Inter','Segoe UI',system-ui,sans-serif;
+  --f-mono:'JetBrains Mono','Cascadia Mono','Consolas',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--f-body);background:#E9E9F1;color:var(--ek-ink);-webkit-font-smoothing:antialiased}
+
+/* ============ Хром: прогресс, счётчик, подсказка ============ */
+.progress{position:fixed;top:0;left:0;right:0;height:4px;background:rgba(23,23,28,.08);z-index:100}
+.progress__fill{height:100%;width:0%;background:var(--ek-violet);transition:width 300ms ease}
+.counter{position:fixed;top:14px;right:18px;z-index:90;font:600 13px var(--f-body);color:var(--ek-gray);background:#fff;border:1px solid var(--ek-line);padding:6px 14px;border-radius:999px;font-variant-numeric:tabular-nums}
+.counter b{color:var(--ek-ink)}
+.hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:90;font:500 11px var(--f-body);color:var(--ek-gray);background:#fff;border:1px solid var(--ek-line);padding:6px 14px;border-radius:999px;letter-spacing:.03em}
+.hint kbd{font-family:var(--f-mono);background:var(--ek-gray-light);padding:1px 6px;border-radius:4px;font-size:10px;margin:0 2px;color:var(--ek-ink)}
+
+/* ============ Сцена 1280×720 ============ */
+.stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%);border-radius:18px;overflow:hidden;box-shadow:0 30px 90px rgba(23,23,28,.18);background:#fff}
+.slide{position:absolute;inset:0;background:#fff;opacity:0;transform:translateY(26px);transition:opacity 280ms ease,transform 280ms ease;pointer-events:none;font-family:var(--f-head)}
+.slide.active{opacity:1;transform:none;pointer-events:auto}
+.slide.prev{transform:translateY(-26px)}
+.slide--violet{background:var(--ek-violet)}
+.slide--green{background:var(--ek-green)}
+
+/* Номер страницы на контентных слайдах */
+.slide--content::after{content:attr(data-page);position:absolute;right:54px;bottom:30px;font:800 30px/1 var(--f-head);color:var(--ek-ink);opacity:.5}
+
+/* ============ Декор «Орбита» ============ */
+.sl-orbit{position:absolute;inset:0;pointer-events:none}
+.slide--violet .sl-orbit{--decor:#A79EF9;--letter:#C4BEFA}
+.slide--green .sl-orbit{--decor:#7BF9BD;--letter:#C4FCE0}
+.sl-ring{position:absolute;left:50%;top:50%;width:1040px;height:660px;transform:translate(-50%,-50%);border:3px solid var(--decor);border-radius:50%;opacity:.9}
+.sl-ico{position:absolute;color:var(--decor)}
+.sl-letter{position:absolute;border-radius:50%;background:var(--decor);color:var(--letter);display:flex;align-items:center;justify-content:center;font:800 var(--fs,40px)/1 var(--f-head);font-style:normal}
+
+/* ============ Каверы: карточка-окно и спич-бабл ============ */
+.cover-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2}
+.cover-card{position:relative;width:860px;background:#fff;border-radius:28px;box-shadow:0 30px 80px rgba(23,23,28,.18)}
+.card-top{display:flex;justify-content:space-between;align-items:center;padding:24px 30px 0}
+.win-dots{display:flex;gap:9px}
+.win-dots i{width:13px;height:13px;border-radius:50%;background:var(--ek-violet)}
+.win-close{position:relative;width:22px;height:22px}
+.win-close::before,.win-close::after{content:"";position:absolute;left:-1px;top:9px;width:24px;height:4px;border-radius:2px;background:var(--ek-violet)}
+.win-close::before{transform:rotate(45deg)}
+.win-close::after{transform:rotate(-45deg)}
+.cover-card .badge{position:absolute;left:50%;top:-30px;transform:translateX(-50%) rotate(-4deg)}
+.cover-card h1{padding:26px 64px 30px;text-align:center;font:800 50px/1.14 var(--f-head);letter-spacing:-.015em;color:var(--ek-ink)}
+.cover-card .cover-sub{padding:0 80px 34px;text-align:center;font:500 19px/1.5 var(--f-body);color:#3C3C45}
+.cover-card .cover-chips{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 40px 40px}
+.bubble{position:relative;width:660px;background:#EFEFF1;border-radius:30px;padding:56px 70px;text-align:center}
+.bubble::after{content:"";position:absolute;right:56px;bottom:-24px;width:0;height:0;border-left:38px solid transparent;border-top:28px solid #EFEFF1}
+.bubble h1{font:800 42px/1.25 var(--f-head);letter-spacing:-.01em;color:var(--ek-ink)}
+.bubble p{margin-top:16px;font:500 18px/1.5 var(--f-body);color:#3C3C45}
+
+/* ============ Стикер-бейдж и чипы ============ */
+.badge{display:inline-block;background:var(--ek-green);color:var(--ek-ink);font:800 24px/1 var(--f-head);padding:13px 22px;border-radius:13px;transform:rotate(-3deg);box-shadow:0 10px 24px rgba(23,23,28,.10)}
+.badge--violet{background:var(--ek-violet);color:#fff}
+.badge--sm{font-size:16px;padding:9px 16px;border-radius:10px}
+.chip{display:inline-block;font:700 14px/1 var(--f-body);padding:8px 14px;border-radius:999px;background:var(--ek-violet-bg);color:var(--ek-violet-deep)}
+.chip--green{background:var(--ek-green-pale);color:var(--ek-green-deep)}
+.chip--gray{background:var(--ek-gray-light);color:#3C3C45}
+
+/* ============ Контентные слайды ============ */
+.sl-body{position:absolute;inset:0;padding:56px 80px 62px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+h2{font:800 38px/1.16 var(--f-head);letter-spacing:-.01em;color:var(--ek-ink)}
+.acc{color:var(--ek-violet-deep)}
+.sl-body>p, .col p{font:500 18px/1.5 var(--f-body);color:#3C3C45}
+.code-chip{font-family:var(--f-mono);font-weight:700;font-size:.88em;background:var(--ek-violet-bg);color:var(--ek-violet-deep);padding:2px 8px;border-radius:8px;white-space:nowrap}
+.hl{color:var(--ek-violet-deep);font-weight:700}
+.out-chip{font-family:var(--f-mono);font-weight:700;font-size:.88em;background:var(--ek-green-pale);color:#0B7A48;padding:2px 8px;border-radius:8px;white-space:nowrap}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;align-items:stretch}
+
+.info-card{background:#F5F5F9;border-radius:18px;padding:18px 22px;font:500 16px/1.55 var(--f-body);color:#3C3C45}
+.info-card h3{font:800 19px/1.3 var(--f-head);color:var(--ek-ink);margin-bottom:8px}
+.ek-note{background:var(--ek-violet-bg);border-left:4px solid var(--ek-violet);border-radius:0 14px 14px 0;padding:14px 20px;font:600 17px/1.5 var(--f-body);color:#3C3560}
+.ek-note--green{background:var(--ek-green-pale);border-left-color:var(--ek-green-deep);color:#0B5B39}
+.ek-note--red{background:var(--ek-red-pale);border-left-color:var(--ek-red);color:#7A2E2E}
+
+ul.clean{list-style:none;display:flex;flex-direction:column;gap:10px}
+ul.clean li{display:flex;gap:14px;align-items:flex-start;font:500 17.5px/1.5 var(--f-body);color:#3C3C45}
+ul.clean li::before{content:'—';flex:0 0 auto;color:var(--ek-violet-deep);font-weight:800}
+
+ol.steps{list-style:none;counter-reset:step;display:flex;flex-direction:column;gap:12px}
+ol.steps li{counter-increment:step;display:flex;gap:16px;align-items:center;padding:14px 20px;background:#F5F5F9;border-radius:16px;font:500 17.5px/1.45 var(--f-body);color:#2E2E36}
+ol.steps li::before{content:counter(step);flex:0 0 40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--ek-violet);font:800 18px var(--f-head);color:#fff}
+ol.steps li:last-child::before{background:var(--ek-green);color:var(--ek-ink)}
+ol.steps.steps--tight{gap:8px}
+ol.steps.steps--tight li{padding:9px 16px;font-size:15.5px;gap:12px}
+ol.steps.steps--tight li::before{flex-basis:32px;height:32px;font-size:14px}
+
+.q-label{font:700 13px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;color:var(--ek-gray)}
+
+/* ============ План занятия (agenda) ============ */
+.agenda{display:flex;flex-direction:column;gap:8px}
+.agenda-row{display:flex;gap:16px;align-items:center;padding:10px 18px;background:#F5F5F9;border-radius:14px}
+.agenda-row .t{flex:0 0 84px;text-align:center;font:800 14px/1 var(--f-mono);color:var(--ek-ink);background:var(--ek-green);border-radius:999px;padding:8px 0}
+.agenda-row .tt{font:700 16.5px/1.3 var(--f-head);color:var(--ek-ink)}
+.agenda-row .dd{font:500 14px/1.4 var(--f-body);color:var(--ek-gray)}
+
+/* ============ Ключ-значение (привычки, шпаргалки) ============ */
+.kv{display:flex;flex-direction:column}
+.kv-row{display:grid;grid-template-columns:250px 1fr;gap:18px;align-items:start;padding:11px 4px;border-bottom:1.5px solid var(--ek-line)}
+.kv-row:last-child{border-bottom:none}
+.kv-row .k{font:800 14px/1.35 var(--f-head);letter-spacing:.05em;text-transform:uppercase;color:var(--ek-violet-deep);padding-top:2px}
+.kv-row .v{font:500 16.5px/1.5 var(--f-body);color:#3C3C45}
+
+/* ============ Окно кода (статичное) ============ */
+.code-win{background:#fff;border:2.5px solid var(--ek-ink);border-radius:16px;overflow:hidden;font-family:var(--f-mono);box-shadow:10px 10px 0 rgba(140,127,246,.14)}
+.code-head{display:flex;align-items:center;justify-content:space-between;padding:9px 16px;border-bottom:2px solid var(--ek-ink)}
+.code-head .win-dots i{width:11px;height:11px}
+.lang-badge{font:700 11px var(--f-mono);letter-spacing:.14em;color:var(--ek-gray)}
+.code-body{padding:14px 20px;font:500 14.5px/1.6 var(--f-mono);color:var(--ek-ink);white-space:pre;overflow:auto;max-height:400px;tab-size:4}
+.code-body .cm{color:var(--ek-gray)}
+.code-body .st{color:var(--ek-green-deep)}
+.code-body .kw{color:var(--ek-violet-deep);font-weight:700}
+
+/* ============ Терминал (тёмное окно) ============ */
+.term{background:var(--ek-ink);border-radius:16px;overflow:hidden;font-family:var(--f-mono);box-shadow:10px 10px 0 rgba(23,23,28,.12)}
+.term-head{display:flex;align-items:center;justify-content:space-between;padding:9px 16px;border-bottom:1px solid rgba(255,255,255,.14)}
+.term-head .win-dots i{width:11px;height:11px;background:var(--ek-green)}
+.term-head .lang-badge{color:rgba(255,255,255,.5)}
+.term-body{padding:14px 20px;font:500 14.5px/1.62 var(--f-mono);color:var(--ek-green);white-space:pre-wrap;word-break:break-word;overflow:auto;max-height:420px}
+.term-body .usr{color:#fff}
+.term-body .dim{color:rgba(255,255,255,.55)}
+
+/* ============ Промпт-карточка (диалог с DeepSeek) ============ */
+.prompt-card{position:relative;background:var(--ek-violet-bg);border:2.5px solid var(--ek-violet);border-radius:18px;padding:20px 26px 18px;box-shadow:10px 10px 0 rgba(140,127,246,.18)}
+.prompt-card .pc-tag{position:absolute;top:-16px;left:22px;background:var(--ek-violet);color:#fff;font:800 14px/1 var(--f-head);padding:9px 16px;border-radius:10px;transform:rotate(-2deg);box-shadow:0 8px 18px rgba(23,23,28,.12)}
+.prompt-card .pc-text{margin-top:6px;font:500 15px/1.62 var(--f-mono);color:#2E2A52;white-space:pre-wrap}
+.prompt-card .pc-text .hl{color:var(--ek-violet-deep)}
+.prompt-card--copy .pc-tag{background:var(--ek-green);color:var(--ek-ink)}
+
+/* ============ Сравнение (vs) ============ */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
+.vs-col{border-radius:18px;padding:20px 24px}
+.vs-col h4{font:800 15px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}
+.vs-col p{font:500 16px/1.55 var(--f-body)}
+.vs-col .note{margin-top:12px;font:500 13.5px/1.4 var(--f-body);opacity:.75}
+.vs-col--plain{background:var(--ek-gray-light);color:#3C3C45}
+.vs-col--plain h4{color:var(--ek-gray)}
+.vs-col--win{background:var(--ek-green-pale);color:#124F35;border:2px solid var(--ek-green-soft)}
+.vs-col--win h4{color:var(--ek-green-deep)}
+
+/* ============ Квиз с раскрытием ответа ============ */
+.quiz-box{background:#F5F5F9;border:2.5px solid var(--ek-ink);border-radius:18px;padding:22px 26px;box-shadow:10px 10px 0 rgba(61,247,157,.25)}
+.quiz-box .q-num{display:inline-block;background:var(--ek-green);color:var(--ek-ink);font:800 13px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;padding:8px 14px;border-radius:999px;margin-bottom:14px}
+.quiz-box .q-text{font:700 21px/1.42 var(--f-head);color:var(--ek-ink)}
+.quiz-answer{margin-top:16px}
+.quiz-btn{border:0;border-radius:12px;padding:12px 22px;font:800 15px/1 var(--f-head);cursor:pointer;background:var(--ek-violet);color:#fff;transition:background .15s}
+.quiz-btn:hover{background:var(--ek-violet-deep)}
+.quiz-reveal{display:none;margin-top:14px;background:var(--ek-green-pale);border-left:4px solid var(--ek-green-deep);border-radius:0 14px 14px 0;padding:14px 20px;font:500 16.5px/1.55 var(--f-body);color:#0B5B39}
+.quiz-reveal.show{display:block}
+.quiz-reveal p+p{margin-top:8px}
+
+/* Появление контента */
+.slide.active .info-card,.slide.active ul.clean li,.slide.active ol.steps li,.slide.active .grid-2>*,.slide.active .grid-3>*,.slide.active .agenda-row,.slide.active .kv-row{animation:reveal 450ms ease backwards}
+.slide.active .info-card:nth-child(2),.slide.active ul.clean li:nth-child(2),.slide.active ol.steps li:nth-child(2),.slide.active .grid-2>*:nth-child(2),.slide.active .grid-3>*:nth-child(2),.slide.active .agenda-row:nth-child(2),.slide.active .kv-row:nth-child(2){animation-delay:80ms}
+.slide.active ul.clean li:nth-child(3),.slide.active ol.steps li:nth-child(3),.slide.active .grid-3>*:nth-child(3),.slide.active .agenda-row:nth-child(3),.slide.active .kv-row:nth-child(3){animation-delay:160ms}
+.slide.active ol.steps li:nth-child(4),.slide.active .agenda-row:nth-child(4),.slide.active .kv-row:nth-child(4){animation-delay:240ms}
+.slide.active ol.steps li:nth-child(5),.slide.active .agenda-row:nth-child(5),.slide.active .kv-row:nth-child(5){animation-delay:320ms}
+.slide.active .agenda-row:nth-child(6),.slide.active ol.steps li:nth-child(6),.slide.active .kv-row:nth-child(6){animation-delay:400ms}
+.slide.active .agenda-row:nth-child(7),.slide.active ol.steps li:nth-child(7),.slide.active .kv-row:nth-child(7){animation-delay:480ms}
+@keyframes reveal{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.slide.active .info-card,.slide.active ul.clean li,.slide.active ol.steps li,.slide.active .grid-2>*,.slide.active .grid-3>*,.slide.active .agenda-row,.slide.active .kv-row{animation:none}}
+
+/* ============ Заметки преподавателя ============ */
+.notes{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--ek-line);box-shadow:0 -16px 40px rgba(23,23,28,.10);padding:20px 40px;z-index:95;max-height:40vh;overflow-y:auto;transform:translateY(100%);transition:transform 300ms ease}
+.notes.active{transform:translateY(0)}
+.notes__header{font:800 11px var(--f-head);letter-spacing:.2em;text-transform:uppercase;color:var(--ek-violet-deep);margin-bottom:8px}
+.notes__body{font:500 15px/1.55 var(--f-body);color:#3C3C45}
+
+:focus-visible{outline:3px solid var(--ek-violet-soft);outline-offset:2px;border-radius:6px}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(23,23,28,.15);border-radius:4px}
+</style>
+</head>
+<body>
+
+<div class="progress"><div class="progress__fill" id="progress"></div></div>
+<div class="counter"><b id="current">1</b> / <span id="total">38</span></div>
+
+<main class="stage" id="deck">
+<section class="slide slide--violet active"
+  data-notes="Поприветствуйте группу. На уроке 23 программа меняла готовые картинки. Сегодня картинки, которой нет, нарисует нейросеть. Рисует бесплатный сервис Pollinations — тот же, что рисовал аватарки на уроке 22, без ключа и регистрации. DeepSeek сам не рисует: он работает промпт-мастером — проверяет идею и пишет по ней промпт для художника. Каждый соберёт artist/app.py — художника со своей галереей: картинка ложится файлом в папку, а всё о ней — строкой в базу. Обязательный минимум к 44-й минуте — каркас и правки 1–3: рисование, промпт-мастер, стили и seed, галерея с поиском и удалением. Правка 4 — картинку в мем, как на уроке 23. Правка 5 — публикация для тех, кто успеет. Скажите честно с самого начала: бесплатный сервис отвечает не всегда — бывает «слишком часто» и «занят». Поэтому у нас есть запас: готовые картинки, с которыми урок пройдёт, даже если сервис сегодня молчит. Ключ школы понадобится с правки 1 — для промпт-мастера.">
+<div class="sl-orbit">
+    <i class="sl-ring"></i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:75px;top:20px;width:150px;height:150px;transform:rotate(-10deg)"><use href="#ek-i-trophy"/></svg>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1040px;top:15px;width:130px;height:130px;transform:rotate(12deg)"><use href="#ek-i-heart"/></svg>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:102px;top:532px;width:125px;height:125px;transform:rotate(-15deg)"><use href="#ek-i-star"/></svg>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1045px;top:540px;width:110px;height:110px;transform:rotate(8deg)"><use href="#ek-i-gem"/></svg>
+    <i class="sl-letter" style="left:466px;top:13px;width:78px;height:78px;--fs:36px">D</i>
+    <i class="sl-letter" style="left:68px;top:268px;width:100px;height:100px;--fs:46px">R</i>
+    <i class="sl-letter" style="left:1137px;top:327px;width:95px;height:95px;--fs:44px">A</i>
+    <i class="sl-letter" style="left:726px;top:613px;width:78px;height:78px;--fs:36px">W</i>
+    <i class="sl-letter" style="left:300px;top:590px;width:70px;height:70px;--fs:32px">S</i>
+  </div>
+  <div class="cover-center">
+    <div class="cover-card">
+      <div class="badge">Урок №24</div>
+      <div class="card-top"><span class="win-dots"><i></i><i></i><i></i></span><span class="win-close"></span></div>
+      <h1>AI рисует<br>картинки по описанию</h1>
+      <p class="cover-sub">Соберём программу-художника: вы пишете идею по-русски, DeepSeek превращает её в промпт, нейросеть рисует, а картинка ложится в вашу собственную галерею.</p>
+      <div class="cover-chips"><span class="chip chip--green">Pollinations</span><span class="chip">DeepSeek API</span><span class="chip chip--gray">Streamlit</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Теории — минимум: к 8-й минуте ученики копируют промпт разминки. Промпты, команды и файлы ученики получают только от вас в чате группы: файла слайдов у них нет, а со слайда в демонстрации экрана текст не скопировать. Чат группы — это текстовый чат видеосвязи, чат урока — чат DeepSeek, в котором ученик весь урок дорабатывает код; на уроке говорите полностью, какой из двух. Контрольные точки: к 14-й минуте в artist лежат short.jpg и detailed.jpg — или compare.py напечатал понятную строку с ❌, и группа видит ваши картинки; к 27-й — первая картинка в галерее, своя или из запаса; к 34-й — идея по-русски превратилась в английский промпт в поле; к 39-й — одна идея в разных стилях или опыт с seed; к 44-й — поиск, фильтр, «Скачать» и «Удалить» работают. Рисование — самое долгое на уроке: между картинками 45 секунд, одна картинка может рисоваться до минуты. Пока сервис рисует, показывайте разбор — он сразу за промптом. У каркаса и правки 1 промпт на двух слайдах: каркас — 15 и 16, правка 1 — 21 и 22. Если группа отстаёт, действуйте так. К 27-й каркас не работает у многих — пришлите в чат группы app_base.py (пункт 1 ниже) и фразу для запасной копии. К 34-й — так же app_1.py, к 39-й — app_2.py, к 44-й — app_3.py. С 44-й минуты группа делится. Кто закончил правку 3 и помнит вход в GitHub и Streamlit Cloud, публикует — правка 5, правило в заметке слайда 30. Публикация целиком в 6 минут не влезает, поэтому на 50-й минуте к квизам возвращаются все, и публикующие тоже, а недоделанные шаги — дома. Остальные делают правку 4 — мем. Всей группе слайды 30–31 покажите на 48-й минуте, около минуты на оба. Квизы, отладка и привычки — с 50-й по 53-ю, демо слайда 36 — с 53-й по 57-ю, последние 3 минуты — ДЗ и сохранение файлов. Если у ученика правка сломала файл и за 2 минуты не чинится, пришлите ему в чат группы копию этапа, а следом — фразу «Мой app.py теперь такой — дальше правь его, а не прошлую версию:». Ученик копирует копию в lesson-24/artist через проводник Windows или Finder, открывает её щелчком в проводнике VS Code, выделяет всё (Ctrl+A, на Mac — Cmd+A) и копирует, потом открывает artist/app.py, выделяет в нём всё, вставляет и сохраняет (Ctrl+S, на Mac — Cmd+S). Если страница художника не обновилась сама, пусть обновит её в браузере (F5, на Mac — Cmd+R). Следующее сообщение в том же чате DeepSeek ученик начинает этой фразой, ниже вставляет весь код копии, а под ним — промпт следующей правки. Галерея при этом не пропадает: картинки и база лежат рядом с app.py, а не внутри него. Если сервис не рисует у всей группы. Это видно на слайде 9: почти все пишут в чат группы «ошибка». Покажите свои short.jpg и detailed.jpg (пункт 2 ниже) и скажите: дальше рисуем, сколько получится, а галерею собираем из запаса — кнопка «🧺 Взять из запаса» в каркасе. Промпт-мастер, стили, поиск, удаление и мемы работают без сервиса: они на DeepSeek, в базе и в Pillow. Опыт с seed на слайде 25 покажите на своей демо-галерее (пункт 4). Тогда К3 закрыт частично: программа подключается к сервису и честно пишет ответ, но картинки нет. Это не ошибка учеников, и по кругу их не гоняйте. Перед уроком обязательно. 1) Прогоните всю цепочку промптов в новом чате DeepSeek: разминка, каркас — обе части одним сообщением, правка 1 — обе части одним сообщением, правки 2–5. Запускайте каждый этап в папке lesson-24-demo/artist с .env, в котором ключ школы, — как у учеников. Сохраните копии этапов: compare.py, app_base.py, app_1.py, app_2.py, app_3.py, app_4.py, app_5.py и requirements.txt. 2) Накануне дома запустите compare.py: так вы узнаете, рисует ли сервис из вашей сети, сколько секунд занимает одна картинка и что он отвечает, если не рисует. Работает ли сервис из России, заранее не проверено, а в день подготовки урока он не отдал ни одной картинки. Сохраните short.jpg и detailed.jpg — их вы покажете на слайде 9, если у группы сервис не ответит. Не вышло — попробуйте ещё раз позже и утром; не вышло совсем — на слайде 9 покажите картинки из samples. 3) Соберите раздаточный архив artist.zip. Внутри сверху сразу две папки, без общей: samples и fonts. В fonts — RussoOne-Regular.ttf и RussoOne-OFL.txt из архива memes.zip урока 23, без изменений и без переименования. В samples — шесть картинок 768×768 и файл samples.json с их списком; текст файла — в разделе «Эталонный код», подраздел «Подготовка». Картинки рисует скрипт make_samples.py оттуда же: положите его в папку lesson-24-prep, рядом — папку samples с samples.json, и в терминале, открытом в lesson-24-prep, выполните python make_samples.py. Скрипт ждёт 50 секунд между картинками и пропускает готовые, поэтому запускайте его снова, пока не будут все шесть. Откройте каждую картинку и проверьте глазами: на ней то, что в промпте, людей нет, в углу подпись pollinations.ai. Не то — поменяйте seed этой картинки в samples.json, удалите её файл и запустите скрипт снова. У кота cat_moon.jpg так же меняйте только seed, а промпт не трогайте: по нему идёт опыт слайда 25. Новый seed — любое число до 999 998: поле «Seed» в художнике принимает не больше 999 999, а во второй части опыта к seed прибавят 1. Само число на слайде 25 и в lesson24-dz.txt не напечатано: ученики берут seed из подписи под карточкой кота из запаса в своей галерее, поэтому опыт сам подхватит новый seed. Если сервис весь вечер и утро не отдаёт картинки, — последний запасной путь: шесть своих рисунков или картинок с лицензией CC0 без людей, документов и адресов, каждая — квадрат 768×768 в JPEG, например шаблоны урока 23, обрезанные до квадрата и уменьшенные. В samples.json для каждой напишите английский промпт, который её описывает, название по-русски, стиль «без стиля» и seed 1. Тогда опыт с seed на слайде 25 только рассказываете. Распакуйте архив сами на Windows и, если есть, на macOS и запомните, что получилось: папка artist с двумя папками внутри, artist внутри artist или две папки прямо рядом с архивом. Так на слайде 14 вы сразу подскажете группе, какие папки копировать. 4) Соберите демо: папка lesson-24-demo/artist — app.py (копия app_4.py), .env с ключом школы, samples и fonts из архива. Запустите в терминале, открытом в lesson-24-demo, streamlit run artist/app.py. Накануне нарисуйте в ней 4–5 картинок: одну идею в двух стилях; для слайда 25 — одну и ту же картинку дважды с одним seed, например 2412, и ещё раз с seed на 1 больше, например 2413; и сделайте из одной мем. Возьмите из запаса шесть картинок. Это демо слайда 13, запасной опыт для слайда 25 и запасное демо слайда 36. 5) Опубликуйте эталон со своего аккаунта GitHub и Streamlit Cloud по шагам слайда 31: app.py — копия app_5.py, requirements.txt и папка samples; в Secrets — ключ школы. Имя репозитория и адрес — учебный ник, например ник-artist-demo, чтобы не совпасть с учениками. Так вы заранее увидите все кнопки и надписи: на слайде 31 они взяты из документации, на живом экране их не сверяли. Проверьте три вещи. Первая: под заголовком серая подпись про учебную галерею, поле промпта серое, удаления и мема нет, «🧺 Взять из запаса» добавляет шесть картинок. Вторая: рисует ли облако. Нажмите «🖌 Нарисовать» три раза с паузой больше минуты. В облаке картинку просит сервер Streamlit, у которого общий адрес с другими приложениями, и как сервис к нему относится, никто не проверял. Запишите, что вышло: на слайдах 31 и 36 скажете группе честно. Третья: сохраняет ли GitHub папку samples, когда её перетаскивают в «Upload files», — в документации GitHub это не написано. Не сохраняет — пройдите запасной путь из заметки слайда 31. Ссылка нужна для демо слайда 36. Ключ школы в этом приложении тратит только промпт-мастер, не больше 50 раз в день. Когда эталон больше не нужен, удалите приложение — путь в заметке слайда 31. 6) Соберите файл lesson24-dz.txt. По ходу урока вы копируете из него промпты в чат группы, а на слайде 37 пришлёте его целиком — для дома. В нём по порядку: текст ДЗ со слайда 37 — текст, три карточки и рамка; все промпты урока — разминка, каркас одним куском из двух частей, правка 1 одним куском из двух частей, правки 2–5, у каждого подпись с названием этапа, например «Правка 2 · стиль и seed»; сразу за правкой 2 — промпт опыта с seed: подпись «Опыт с seed: скопируйте строку ниже в поле „Промпт по-английски“, стиль „мультфильм“, формат „Квадрат“, а в поле „Seed“ — число из подписи под котом-космонавтом с пометкой „запас“, а не под котом, которого вы нарисовали сами; нарисуйте и сравните с котом из запаса; через 45 секунд — то же с seed на 1 больше», а под ней отдельной строкой — a cat astronaut drinking tea on the Moon, Earth in the sky, soft light, wide shot — без точки в конце; из этого места вы скопируете строку в чат группы на слайде 25; сразу за правкой 5 — весь текст publikaciya.txt (пункт 7); фраза для запасной копии; последним — пункт «Если вы подключились позже» (состав ниже). Номеров слайдов в файле не пишите: дома ученик слайдов не видит. 7) Сохраните каждый промпт ещё и отдельным файлом .txt с названием этапа в имени, например pravka-1.txt. Шаги публикации — отдельным файлом publikaciya.txt: первым — блок «Первый раз?», дальше шесть шагов слайда 31; под шагом 1 — проверка перед публикацией, под шагом 3 — запасной путь для папки samples, оба текста — из заметки слайда 31; в конце — красная рамка слайда 31 и пункт «Удалить приложение». Промпты каркаса и правки 1 на слайдах разбиты на две части только для того, чтобы их было видно на демонстрации экрана: в файл .txt, в lesson24-dz.txt и в чат группы копируйте обе части подряд, вторую — с новой строки сразу под первой. Промпты длинные. В пробной встрече отправьте текстом самый длинный — каркас — и проверьте, что он пришёл в чат группы целиком. Пришёл — промпты можно присылать текстом; обрезан или не успели проверить — присылайте файлами. Каждый раз, когда отправляете промпт текстом, проверьте конец сообщения: у разминки и каркаса — «Ответь одним блоком кода.», у правок 1–4 — «Остальной код не меняй. Верни весь файл.», у правки 5 — «а под ним отдельным блоком — requirements.txt.». Конец другой — напишите группе, что сообщение обрезано и копировать его нельзя, и пришлите файл. 8) Соберите photos.zip для задания 3 ДЗ: 8 фото предметов, еды или природы без людей, документов, адресов, номеров машин и табличек — ваши или с лицензией CC0, каждое пересохранено программой на Pillow без параметра exif=, чтобы в файле не осталось данных камеры, как на подготовке урока 23. 9) Проверьте, что чат группы принимает файлы, в том числе .zip: через него идут artist.zip, photos.zip, копии этапов, файлы промптов, publikaciya.txt и lesson24-dz.txt. Если не принимает, заранее положите эти файлы в своё облачное хранилище и там, где сценарий велит прислать файл, присылайте ссылку на нужный файл. Это запасной путь, основной — сам файл в чате. Каждую ссылку заранее откройте в окне браузера, где вы не вошли в свою учётную запись: файл должен скачиваться. Файлы присылайте, когда группа уже подключилась, и повторяйте тем, кто вошёл позже: на части платформ опоздавшие не видят сообщений, отправленных до их входа. 10) Разрешите участникам демонстрацию экрана: на ней держатся помощь с ошибками (слайды 10, 20 и 34) и демо слайда 36. Автора демо наметьте, пока группа делает правку 3: того, у кого рисует сервис и работает промпт-мастер. Попросите его один раз включить и выключить демонстрацию окна браузера: на macOS первая демонстрация может потребовать системного разрешения на запись экрана. На время этой проверки остановите свою демонстрацию, а потом снова покажите слайды. 11) Накануне напомните группе через обычный канал связи школы с учениками: проверьте, что в lesson-22/classnet лежит файл .env с ключом школы, — он понадобится для промпт-мастера; кто хочет опубликовать художника, пусть вспомнит логин и пароль GitHub и вход в Streamlit Cloud; ссылку на генератор мемов и ideas.txt из ДЗ 23 держите под рукой. Ставить ничего не нужно: requests, openai, python-dotenv, Streamlit и Pillow стоят с прошлых уроков. Про условия сервиса: в правилах Pollinations указан возраст 16+, и автор курса, зная об этом, решил работать с сервисом, как на уроке 22; реальных людей не рисуем — правила сервиса запрещают дипфейки. Про расход ключа: промпт-мастер — один короткий запрос на идею, по оценке при подготовке урока — порядка трёх сотых цента; вся группа за урок тратит меньше 10 центов. Опоздавшим повторите промпт текущего этапа. Если опоздавший пропустил прошлые этапы, одного промпта ему мало: пришлите ему artist.zip, lesson24-dz.txt, копию app.py прошлого этапа (если группа уже на правках) и промпт этапа, который сейчас делает группа, и попросите сделать всё по последнему пункту файла. В этом пункте каждую команду терминала ставьте отдельной строкой, а пояснение к ней — строкой выше, и первой строкой пункта напишите: «В терминал копируйте только строку с командой, без пояснений». Дальше по шагам, на «вы»: открыть в VS Code папку lesson-24 в vibe-coding, нет её — создать, в ней — папку artist; распаковать artist.zip и скопировать папки samples и fonts в lesson-24/artist, как на слайде 14 (впишите сюда шаги слайда 14); скопировать .env из lesson-22/classnet в lesson-24/artist; группа на разминке — в новом чате DeepSeek отправить промпт разминки, создать artist/compare.py с кодом из ответа и выполнить в терминале, открытом в lesson-24, python artist/compare.py; группа на каркасе — в новом чате DeepSeek отправить промпт каркаса, создать artist/app.py с кодом из ответа; группа на правках — положить присланную копию в artist и переименовать её в app.py, в новом чате DeepSeek отправить фразу для запасной копии, под ней весь код копии, а под ним — присланный промпт, и код из ответа вставить вместо всего кода artist/app.py и сохранить; потом выполнить в терминале, открытом в lesson-24, streamlit run artist/app.py. Так же присылайте всё, что ученик вводит дословно: команды со слайдов 9, 10, 14, 17 и 20 и промпт опыта со слайда 25. Пароли от GitHub и Streamlit Cloud и ключ школы на демонстрации экрана не вводят, вслух не называют и в чат группы не пишут — ни ученики, ни вы.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">План занятия</div>
+    <h2>Как пройдут <span class="acc">60 минут</span></h2>
+  </div>
+  <div class="agenda" style="margin-top:8px;gap:6px">
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">0–3</span><div><div class="tt">Разбор ДЗ</div><div class="dd">Генератор по ссылке, свои шаблоны и картинки, которых нет.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">3–8</span><div><div class="tt">Как рисует AI</div><div class="dd">Картинка из шума, промпт по формуле, Pollinations без ключа.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">8–14</span><div><div class="tt">Разминка compare.py</div><div class="dd">Короткий промпт против подробного — с одним seed.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">14–27</span><div><div class="tt">Каркас artist/app.py</div><div class="dd">Промпт → картинка → своя галерея. Сервис молчит — запас.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">27–44</span><div><div class="tt">Правки 1–3</div><div class="dd">Промпт-мастер → стиль и seed → поиск, скачать, удалить.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">44–50</span><div><div class="tt">Правки 4 и 5</div><div class="dd">Картинку — в мем, а кто готов — публикация.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">50–57</span><div><div class="tt">Вопросы и демо</div><div class="dd">Квизы, отладка, одноклассник диктует идею.</div></div></div>
+    <div class="agenda-row" style="padding:6px 18px"><span class="t">57–60</span><div><div class="tt">ДЗ</div><div class="dd">Выставка, промпт-детектив, фото для урока 25.</div></div></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="На весь блок 3 минуты. Скриншоты и ссылки показывайте группе только с согласия автора. Генератор по ссылке — 1 минута. Попросите двух-трёх авторов прислать ссылку в чат группы, остальные открывают её у себя и делают мем со своей фразой. Если приложение спит, нажать кнопку «Yes, get this app back up!» и немного подождать. Ссылка понадобится на уроке 27 — там она станет QR-кодом. Потом спросите в чате группы: у кого публикация не получилась и на каком шаге застряли; у кого ссылки нет, потому что нет своей почты; у кого после загрузки нового app.py на GitHub остался старый код. Ответы запишите себе — разбирать их по одному сейчас некогда. Тем, кто застрял, помогите после урока или во время правки 5, если они к ней успеют: шаги те же, что сегодня на слайде 31. У кого своей почты нет, публикация не обязательна: генератор работает на их компьютере. Свои шаблоны — коротко: одно-два фото питомца или предмета, нажали «Случайный шаблон». Напомните: свои шаблоны в репозиторий не загружаем. Картинки, которых нет, — главное. Попросите двух-трёх учеников прочитать вслух или прислать в чат группы одну идею из ideas.txt. Подведите к мостику: для таких картинок шаблона не найти — их просто не существует. Сегодня их нарисует нейросеть, а описания из ideas.txt станут первыми промптами: сначала ученики переведут одну сами по формуле, а в правке 1 это сделает промпт-мастер. Идеи с реальными людьми — знаменитостями, одноклассниками — сразу отложите: сегодня объясним почему.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор ДЗ урока 23</div>
+    <h2>Генератор по ссылке и <span class="acc">картинки, которых нет</span></h2>
+  </div>
+  <p style="font-size:20px">Открываем 2–3 ссылки, смотрим свои шаблоны и читаем идеи картинок.</p>
+  <div class="grid-3" style="margin-top:28px;font-size:19px">
+    <div class="info-card" style="font-size:20px"><h3 style="font-size:26px">Генератор по ссылке</h3>Две-три ссылки из <span class="code-chip">link.txt</span> открывают все. У кого не получилось — на каком шаге застряли?</div>
+    <div class="info-card" style="font-size:20px"><h3 style="font-size:26px">Свои шаблоны</h3>Чей шаблон самый неожиданный? Работает ли «Случайный шаблон»?</div>
+    <div class="info-card" style="font-size:20px"><h3 style="font-size:26px">Картинки, которых нет</h3>Прочитайте одну идею из <span class="code-chip">ideas.txt</span>: кто, что делает, где, в каком стиле.</div>
+  </div>
+  <div class="ek-note" style="margin-top:28px;font-size:20px">Шаблонов мало, и они чужие, а нужной картинки нет совсем. Сегодня её нарисует нейросеть — по вашим описаниям из <span class="code-chip">ideas.txt</span>.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К4. Пять шагов — это весь урок. Каркас делает шаги 3–5: вы пишете промпт сами, сервис рисует, программа сохраняет картинку файлом и записывает строку в базу, а галерея показывает всё из базы. Правка 1 добавляет шаги 1–2 — промпт-мастера. Он нужен по двум причинам. Первая: бесплатный художник плохо понимает русский — на уроке 22 по русскому описанию он рисовал не то, что просили, — а писать хороший английский промпт нужно уметь. Вторая: не всё можно рисовать. Промпт-мастер ставит метку — «ок» или причина отказа, — а программа рисует только «ок». Это правило мы знаем с урока 18: модель предлагает — программа решает. Галерея своя: картинки лежат у вас на компьютере, в папке проекта, и никуда не пропадут, пока вы их сами не удалите. Скажите и про запас: если сервис сегодня не рисует, кнопка «Взять из запаса» положит в галерею готовые картинки, и всё остальное — поиск, удаление, мемы — будет работать.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Идея урока</div>
+    <h2>От идеи до картинки <span class="acc">в своей галерее</span></h2>
+  </div>
+  <p>Вы придумываете, DeepSeek пишет промпт, Pollinations рисует, а программа складывает всё в галерею.</p>
+  <ol class="steps steps--tight" style="margin-top:16px">
+    <li><div>Идея по-русски: «кот-космонавт пьёт чай на Луне»</div></li>
+    <li><div>Промпт-мастер DeepSeek проверяет идею и пишет промпт по-английски</div></li>
+    <li><div>Pollinations рисует картинку — без ключа и регистрации</div></li>
+    <li><div>Картинка — файлом в папку, промпт, стиль и seed — строкой в базу</div></li>
+    <li><div>Галерея: поиск, ещё вариант, скачать, удалить, мем</div></li>
+  </ol>
+  <div class="ek-note ek-note--green" style="margin-top:16px">DeepSeek сегодня не рисует — он пишет промпт. Рисует Pollinations, а решает, что можно рисовать, программа.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К1. Объясните через аналогию со скульптором: он не лепит статую из ничего, а убирает лишнее из глыбы. AI-художник убирает лишнее из шума. Первый кадр — случайные точки. Модель смотрит на них и на текст промпта и решает: если тут должен быть кот, какую часть шума убрать. Убирает немного — и смотрит снова. Так много раз подряд. Текст на каждом шаге подсказывает направление: «кот», «Луна», «мультфильм». Поэтому промпт и важен: модель тянет шум туда, куда указывает текст. Так это описано в документации библиотеки Diffusers: модель берёт случайный шум размером с будущую картинку и много раз пропускает его через себя, каждый раз делая картинку чуть менее шумной, а текст направляет процесс. Такие модели называются диффузионными. Stable Diffusion — диффузионная модель «текст → картинка»: работает она не с пикселями напрямую, а со сжатым описанием картинки, но смысл тот же. Sana — семейство диффузионных моделей от NVIDIA. В уроке 22 внутри картинок Pollinations было записано sana — судя по этой записи, бесплатный художник рисовал этой моделью. Сам сервис модель официально не называет и может её сменить. FLUX.1 — модели компании Black Forest Labs, тоже «текст → картинка». Сами авторы называют FLUX.1 rectified flow transformer: строго говоря, это не диффузия, а родственный метод — по словам Black Forest Labs, их подход включает диффузию как частный случай. Для нас принцип тот же: по документации Diffusers, FLUX тоже начинает со случайного шума в сжатом описании картинки и шаг за шагом убирает его, а текст направляет процесс. Число шагов у моделей разное: быстрой версии FLUX.1 [schnell], по её карточке, хватает от 1 до 4. Главное, что запомнить: стартовый шум случайный, но его можно повторить. Как — увидим в разминке и на слайде 11. Кадры на слайде — схема, а не настоящие кадры генерации.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Как рисует нейросеть</div>
+    <h2>Картинка <span class="acc">из шума</span> — шаг за шагом</h2>
+  </div>
+  <p style="font-size:18px">AI-художник не ищет готовую картинку. Он начинает со случайного шума и много раз убирает его понемногу, а промпт подсказывает, куда двигаться.</p>
+  <div class="grid-2" style="margin-top:10px;align-items:center">
+    <ol class="steps steps--tight">
+      <li><div>Шум — случайные цветные точки, как помехи в старом телевизоре</div></li>
+      <li><div>Модель смотрит на шум и на промпт и убирает немного шума</div></li>
+      <li><div>Проступают пятна, потом контуры: «похоже на кота в шлеме»</div></li>
+      <li><div>Ещё шаги — и готова картинка, похожая на промпт</div></li>
+    </ol>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><div style="height:120px;border-radius:12px;border:2px solid #e3e0f0;background:repeating-conic-gradient(#8a8a99 0% 25%,#d9d9e3 0% 50%) 0 0/8px 8px;position:relative;overflow:hidden"></div><div style="font-size:14px;text-align:center;margin-top:4px">1 · шум</div></div><div><div style="height:120px;border-radius:12px;border:2px solid #e3e0f0;background:radial-gradient(circle at 35% 40%,#9b8cff 0,transparent 45%),radial-gradient(circle at 70% 65%,#ffb36b 0,transparent 40%),#cfcfe0;position:relative;overflow:hidden"></div><div style="font-size:14px;text-align:center;margin-top:4px">2 · пятна</div></div><div><div style="height:120px;border-radius:12px;border:2px solid #e3e0f0;background:#f4f1ff;position:relative;overflow:hidden"><div style="position:absolute;left:30%;top:20%;width:40%;height:60%;border:5px solid #5b3fd6;border-radius:50% 50% 30% 30%"></div></div><div style="font-size:14px;text-align:center;margin-top:4px">3 · контуры</div></div><div><div style="height:120px;border-radius:12px;border:2px solid #e3e0f0;background:linear-gradient(#1b1b3a,#3a2f7a);position:relative;overflow:hidden"><div style="position:absolute;left:30%;top:20%;width:40%;height:60%;background:#ffb36b;border:5px solid #fff;border-radius:50% 50% 30% 30%"></div></div><div style="font-size:14px;text-align:center;margin-top:4px">4 · готово</div></div>
+    </div>
+  </div>
+  <div class="ek-note" style="margin-top:12px">Так рисуют диффузионные модели: <span class="hl">Stable Diffusion</span> и <span class="hl">Sana</span>. <span class="hl">FLUX</span> работает по родственному методу — тоже от шума к картинке по шагам.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К2. Сравните с заказом пиццы. «Пиццу» — привезут какую-нибудь. «Пепперони, большую, с тонким тестом, без лука» — привезут ту, что хотели. С картинкой так же: промпт «cat» — кот какой угодно, где угодно и в каком угодно стиле. Формула из пяти вопросов. Кто — главный герой. Что делает — действие, иначе герой просто стоит. Где — место и фон. Стиль — мультфильм, акварель, пиксель-арт, фото. Свет или ракурс — мягкий свет, закат, крупный план, вид издалека: wide shot — общий план, close-up — крупный. Пишем по-английски: на уроке 22 бесплатный художник по русскому описанию рисовал совсем другое, а по английскому — то, что просили. Не все в группе свободно пишут по-английски, и это нормально: в правке 1 промпт по формуле будет писать DeepSeek. Без имён реальных людей: правила Pollinations запрещают дипфейки — поддельные картинки с настоящими людьми без их согласия. И ещё: сервис может записать промпт внутрь файла картинки, поэтому имён, адресов и школ в промпте нет. Спросите в чате группы: какой вопрос формулы чаще всего забывают? Обычно — «что делает» и «свет». Пусть каждый мысленно разложит свою идею из ideas.txt по пяти вопросам — она пригодится на слайде 17.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Промпт для картинки</div>
+    <h2>Промпт <span class="acc">по формуле</span></h2>
+  </div>
+  <p>Чем точнее промпт, тем меньше нейросеть додумывает сама. Пишем по-английски, коротко и конкретно — по пяти вопросам.</p>
+  <div class="kv" style="margin-top:14px">
+    <div class="kv-row"><div class="k">Кто</div><div class="v"><span class="code-chip">a cat astronaut</span></div></div>
+    <div class="kv-row"><div class="k">Что делает</div><div class="v"><span class="code-chip">drinking tea</span></div></div>
+    <div class="kv-row"><div class="k">Где</div><div class="v"><span class="code-chip">on the Moon, Earth in the sky</span></div></div>
+    <div class="kv-row"><div class="k">Стиль</div><div class="v"><span class="code-chip">cartoon style</span></div></div>
+    <div class="kv-row"><div class="k">Свет или ракурс</div><div class="v"><span class="code-chip">soft light, wide shot</span></div></div>
+  </div>
+  <div class="ek-note" style="margin-top:16px">Без имён реальных людей: правила Pollinations запрещают дипфейки — подделки с настоящими людьми. А промпт ещё и может записаться внутрь файла картинки.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К3. Pollinations — тот же сервис, что рисовал аватарки на уроке 22. Адрес image.pollinations.ai — бесплатный Classic: ни ключа, ни регистрации. Промпт кладём прямо в адрес, а quote с safe, равным пустой строке, превращает пробелы и запятые в код, понятный адресной строке. Параметры. width и height — размер: по документации не больше 768×768 по площади, пропорции сохраняются. Наши форматы — квадрат 768×768, портрет 512×768 и пейзаж 768×512 — в лимит укладываются. seed — номер стартового шума. Если его не указать, сервис берёт 42. Тот же промпт и тот же seed — та же картинка: так написано в документации. safe со значением true включает более строгий фильтр; что именно он отсеивает, сервис не описывает, поэтому полагаемся не только на него. timeout — сколько ждём ответа: минуту. Это не пауза между картинками. Лимит — одна картинка за раз и не чаще раза в 45 секунд с одного интернет-адреса, то есть с одного дома: братья и сёстры в одной сети делят лимит. Чаще — сервис отвечает 402 и пишет, через сколько можно снова. 503 в документации не описан, но на деле бывает: сервис сам пишет, что сейчас на пределе, и просит повторить позже. Честно о надёжности: этот бесплатный адрес «в режиме поддержки» и может исчезнуть. В день подготовки урока он трижды ответил 503 и 402 и не отдал ни одной картинки. Поэтому наша программа при любом ответе не падает, а говорит, что случилось, а в каркасе есть запас. Подпись pollinations.ai в углу — подпись сервиса; убрать её бесплатно нельзя, и мы её не обрезаем.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Бесплатный художник</div>
+    <h2>Pollinations: промпт <span class="acc">прямо в адресе</span></h2>
+  </div>
+  <p style="font-size:18px">Без ключа и регистрации: программа отправляет промпт в адресе, а в ответ получает картинку JPEG с подписью <span class="code-chip">pollinations.ai</span> в углу.</p>
+  <div class="code-win" style="margin-top:8px">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="max-height:none;font-size:15px;line-height:1.45;padding:8px 20px;font-variant-ligatures:none">r = requests.get(
+    <span class="st">"https://image.pollinations.ai/prompt/"</span> + quote(prompt, safe=<span class="st">""</span>),  <span class="cm" style="color:#4a4a5e"># промпт — часть адреса</span>
+    params={<span class="st">"width"</span>: 768, <span class="st">"height"</span>: 512,  <span class="cm" style="color:#4a4a5e"># не больше 768×768 по площади</span>
+            <span class="st">"seed"</span>: 2412,                 <span class="cm" style="color:#4a4a5e"># стартовый шум: тот же seed — та же картинка</span>
+            <span class="st">"safe"</span>: <span class="st">"true"</span>},              <span class="cm" style="color:#4a4a5e"># строже фильтр</span>
+    timeout=60,                           <span class="cm" style="color:#4a4a5e"># ждём не дольше минуты</span>
+)</div>
+  </div>
+  <div class="kv" style="margin-top:8px">
+    <div class="kv-row" style="padding:6px 6px"><div class="k">Лимит</div><div class="v" style="font-size:17px">Одна картинка за раз и не чаще раза в 45 секунд с одного интернет-адреса</div></div>
+    <div class="kv-row" style="padding:6px 6px"><div class="k"><span class="code-chip">402</span></div><div class="v" style="font-size:17px">Слишком часто: подождите и попробуйте снова</div></div>
+    <div class="kv-row" style="padding:6px 6px"><div class="k"><span class="code-chip">503</span></div><div class="v" style="font-size:17px">Сервис занят: попробуйте через минуту</div></div>
+  </div>
+  <div class="ek-note ek-note--red" style="margin-top:8px;font-size:16px">Бесплатный адрес работает «в режиме поддержки»: его больше не развивают, и он может не отвечать. На этот случай у нас есть запас — готовые картинки.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите промпт в чат группы. Ученики копируют его в новый чат DeepSeek — этот чат урока на весь урок: каркас возьмёт отсюда функцию рисования, а все правки пойдут сюда же. Пока DeepSeek печатает файл, пройдите по строкам. HERE — папка, где лежит скрипт: картинки лягут рядом с ним. Два промпта: SHORT — одно слово, DETAILED — формула со слайда 6. SEED один на оба: меняется только промпт, значит, разницу в картинках делает именно промпт. draw_picture — главная функция урока, её мы перенесём в художника без изменений. Запрос стоит внутри try/except: если сервис не ответил за минуту или связи нет, requests выбрасывает исключение, а except ловит его. Функция не падает при ошибке, а возвращает понятный текст: таймаут, нет связи, 402, 503 и любой другой ответ, где пришла не картинка. Картинку сохраняем, только если код ответа 200 и в заголовке content-type сказано, что это image, — иначе в файл могла бы попасть страница с ошибкой. Если всё хорошо, функция возвращает None — «ошибки нет». Размер 512×512 — поменьше, чтобы рисовалось быстрее. try_draw печатает, что рисуем, и засекает время: perf_counter — секундомер Python. Между картинками — пауза 50 секунд с обратным отсчётом: с запасом к лимиту 45 секунд. Если не ждать, вторая картинка почти наверняка получит 402.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Промпт #1 · новый чат — на весь урок</div>
+    <h2><span class="code-chip">compare.py</span>: <span class="acc">«cat»</span> против формулы</h2>
+  </div>
+  <p style="font-size:18px">Маленький опыт без Streamlit: одна и та же программа нарисует короткий промпт и подробный — с одним seed.</p>
+  <div class="prompt-card" style="margin-top:10px">
+    <span class="pc-tag">→ Новый чат DeepSeek</span>
+    <div class="pc-text" style="font-size:16px;line-height:1.3;font-variant-ligatures:none">Ты — опытный Python-разработчик и наставник школьника. Напиши artist/compare.py — опыт: нейросеть Pollinations рисует короткий и подробный промпт с одним seed.
+- Импорты: import time; from pathlib import Path; from urllib.parse import quote; import requests. HERE = Path(__file__).parent; DRAW_URL = "https://image.pollinations.ai/prompt/"; SEED = 2412; SHORT = "cat"; DETAILED = "a cat astronaut drinking tea on the Moon, Earth in the sky, cartoon style, soft light, wide shot"
+- draw_picture(prompt, seed, width, height, path): r = requests.get(DRAW_URL + quote(prompt, safe=""), params={"width": width, "height": height, "seed": seed, "safe": "true"}, timeout=60) — оберни в try/except и перехватывай исключения requests. Верни текст ошибки: except requests.exceptions.Timeout — "сервис не ответил за минуту — попробуйте позже"; except requests.exceptions.RequestException — "нет связи с сервисом — проверьте интернет и VPN"; 402 — "402 — слишком часто: с одного адреса одна картинка в 45 секунд. Подождите минуту"; 503 — "503 — сервис сейчас занят. Попробуйте через минуту"; код не 200 или content-type не начинается с "image/" — f"сервис ответил кодом {r.status_code} — картинки нет". Иначе Path(path).write_bytes(r.content) и верни None
+- try_draw(name, prompt): print(f"Рисую {name}…"); засеки time.perf_counter(); error = draw_picture(prompt, SEED, 512, 512, HERE / name); ошибка — print(f"❌ {name}: {error}"), иначе print(f"✅ {name} готова за {секунды:.1f} с")
+- Дальше: try_draw("short.jpg", SHORT); print("Жду 50 секунд: с одного адреса — одна картинка в 45 секунд"); for left in range(50, 0, -10): print(f"  осталось {left} с") и time.sleep(10); try_draw("detailed.jpg", DETAILED); print("Готово! Откройте short.jpg и detailed.jpg в папке artist")
+Прокомментируй код для новичка. Ответь одним блоком кода.</div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите в чат группы команду python artist/compare.py. Запускаем из папки lesson-24 — терминал VS Code сам откроется в ней, если открыта эта папка. Программа работает около двух минут: две картинки и пауза 50 секунд. Пока идёт обратный отсчёт — рассказ для К1. Сначала уточните: в эти 50 секунд программа просто ждёт и к сервису не обращается — пауза нужна из-за лимита, а не для рисования. Расскажите, что сервер только что делал с short.jpg и сейчас будет делать с detailed.jpg: начинает со случайного шума, выбранного seed 2412, и шаг за шагом убирает его, а промпт подсказывает, куда двигаться. Для short.jpg подсказка одна — «кот», и всё остальное модель решает сама. Для detailed.jpg подсказок пять — герой, действие, место, стиль и свет. Спросите в чате группы до того, как откроются картинки: что будет на short.jpg? Ответы будут разные — в этом и смысл. Когда программа напишет «Готово», попросите открыть обе картинки щелчком в проводнике VS Code и написать в чат группы одно слово: «картинки», если обе открылись, или «ошибка», если в терминале строка с ❌. Саму картинку в чат не присылаем: внутри файла может быть записан промпт. Сравните вместе: на short.jpg — какой-то кот, на detailed.jpg — кот-космонавт на Луне, скорее всего с чашкой и Землёй в небе. Подробный промпт даёт предсказуемую картинку — это главный вывод разминки. Нейросеть может нарисовать не всё из промпта: забыть чашку или нарисовать кота почти как на фото, хотя в промпте cartoon style. Это нормально: слова промпта — подсказки, а не приказ. Теперь спросите: у кого какого цвета скафандр? Скорее всего, у всей группы кот одинаковый — почему, разберём на слайде 11. В правом нижнем углу — подпись pollinations.ai. Если почти все написали «ошибка», сервис сегодня не рисует у группы: покажите свои short.jpg и detailed.jpg (пункт 2 подготовки) и действуйте по заметке слайда 2. Не запускайте compare.py второй раз сразу: сначала минута паузы. Если не запустилось — слайд 10.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Запуск и проверка</div>
+    <h2>Две картинки — <span class="acc">найдите разницу</span></h2>
+  </div>
+  <div class="grid-2" style="margin-top:14px">
+    <ol class="steps steps--tight">
+      <li><div>Создайте <span class="code-chip">lesson-24</span> в <span class="code-chip">vibe-coding</span>, откройте её в VS Code и создайте в ней папку <span class="code-chip">artist</span></div></li>
+      <li><div>В <span class="code-chip">artist</span> создайте <span class="code-chip">compare.py</span>, вставьте код и сохраните (<span class="code-chip">Ctrl+S</span>)</div></li>
+      <li><div>В терминале, в папке <span class="code-chip">lesson-24</span>: <span class="code-chip">python artist/compare.py</span> — ждите около двух минут</div></li>
+    </ol>
+    <div class="term">
+      <div class="term-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">ТЕРМИНАЛ</span></div>
+      <div class="term-body" style="font-size:15px;line-height:1.4"><span class="usr">$ python artist/compare.py</span>
+Рисую short.jpg…
+✅ short.jpg готова за 12.4 с
+Жду 50 секунд: с одного адреса — одна картинка в 45 секунд
+  осталось 50 с
+  осталось 40 с
+  осталось 30 с
+  осталось 20 с
+  осталось 10 с
+Рисую detailed.jpg…
+✅ detailed.jpg готова за 15.1 с
+Готово! Откройте short.jpg и detailed.jpg в папке artist</div>
+    </div>
+  </div>
+  <div class="ek-note" style="margin-top:14px">Время у каждого своё. Вместо ✅ строка с ❌ — это ответ сервиса, а не ошибка в коде: слайд 10.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Почините у всех, у кого сможете: та же функция рисования будет в художнике. Ошибку ученик присылает текстом в чат группы или показывает экран. Главное — строки с ❌ не ошибка программы, а честный ответ сервиса. 402 — лимит по интернет-адресу: одна картинка в 45 секунд. Если 402 пришёл уже на первой картинке, скорее всего, из этого дома только что рисовал кто-то ещё — брат, сестра — или включён VPN: тогда адрес общий с чужими людьми. Как лимит ведёт себя с VPN, сервис не пишет. Выключать VPN не советуйте — это настройки домашней сети. 503 — сервис сам пишет, что занят, и просит повторить позже. Подождите минуту, а не 10 секунд: идёт ли такой ответ в счёт 45 секунд, сервис не пишет. Не получилось и через минуту — не гоняйте ученика по кругу: в каркасе есть запас. Нет связи или таймаут — нет сети, сервис не успел за минуту, или из этой сети он недоступен: работает ли он из России, заранее не проверено. Это тоже не ошибка ученика. ModuleNotFoundError: requests ставили ещё на уроке 8, но пакет мог попасть в другой Python; python -m pip ставит его именно в тот Python, что запускает команда python. Если на detailed.jpg что-то совсем другое — например, машина, — посмотрите строку DETAILED: DeepSeek мог перевести промпт на русский. Пусть ученик попросит в том же чате: «Верни DETAILED по-английски, как в задании. Верни весь файл». Если python не находит сам файл artist/compare.py — терминал не в lesson-24 или файл не сохранён. Непонятную ошибку целиком копируем в тот же чат DeepSeek.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Типичные ситуации запуска</div>
+    <h2>Если <span class="code-chip">compare.py</span> <span class="acc">не нарисовал</span></h2>
+  </div>
+  <div class="kv" style="margin-top:14px">
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px">«❌ … 402 — слишком часто»</div><div class="v" style="font-size:19px">С вашего интернет-адреса уже рисовали меньше 45 секунд назад. Подождите минуту и запустите снова</div></div>
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px">«❌ … 503 — сервис сейчас занят»</div><div class="v" style="font-size:19px">Сервис на пределе. Через минуту — ещё раз; не вышло — смотрите картинки преподавателя</div></div>
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px">«нет связи с сервисом» или «не ответил за минуту»</div><div class="v" style="font-size:19px">Нет интернета, мешает VPN или сервис недоступен из вашей сети. Это не ошибка в коде</div></div>
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px"><span class="code-chip">ModuleNotFoundError: No module named 'requests'</span></div><div class="v" style="font-size:19px"><span class="code-chip">python -m pip install requests</span> — и снова запуск</div></div>
+    <div class="kv-row" style="grid-template-columns:500px 1fr;padding:12px 6px;gap:28px"><div class="k" style="text-transform:none;font-size:18px">На <span class="code-chip">detailed.jpg</span> совсем не кот-космонавт</div><div class="v" style="font-size:19px">Проверьте <span class="code-chip">DETAILED</span> в коде: промпт должен быть по-английски, как в задании для DeepSeek</div></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К1. Начните с вопроса со слайда 9: у всех ли кот одинаковый? Почти наверняка да. Почему, если нейросеть «рисует сама»? Вспомните слайд 5: рисунок начинается со случайного шума. Но в компьютере «случайное» берётся из числа-зерна — seed. Одно и то же зерно даёт один и тот же шум, как одна и та же перетасовка колоды карт. А дальше модель каждый раз шагает одинаково. В документации Diffusers прямо так и написано: seed задаёт стартовый шум. А документация Pollinations обещает: тот же промпт и тот же seed — та же картинка. Значит, у всей группы с одинаковыми промптами и seed 2412 один кот. Есть и второе: одинаковый адрес сервис может отдать из кэша — уже готовую картинку, тогда она приходит быстрее. Сколько секунд вышло у вас и у группы, сравните в чате группы. Что это значит для художника. Если seed всегда один, одинаковые идеи у всей группы дадут одну картинку, а кнопка «Ещё вариант» ничего не изменит. Поэтому в каркасе seed случайный, а в правке 2 он виден под картинкой: понравилась картинка — повторить её можно по промпту и seed. Это проверим на слайде 25. Seed по умолчанию у Pollinations — 42: если его не передавать, все одинаковые промпты дадут одно и то же.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Почему у всех один кот</div>
+    <h2>Seed — <span class="acc">номер стартового шума</span></h2>
+  </div>
+  <p>Тот же промпт, тот же <span class="code-chip">seed</span> и тот же размер — тот же стартовый шум, а значит, та же картинка. Другой seed — другой шум и другая картинка.</p>
+  <div class="vs" style="margin-top:12px">
+    <div class="vs-col vs-col--plain">
+      <h4>Разминка (было)</h4>
+      <p>У всей группы одни и те же промпты и <span class="code-chip">SEED = 2412</span> — и один и тот же кот на картинке. По одинаковому адресу сервис может отдать готовую картинку из кэша.</p>
+      <p class="note">Удобно, чтобы повторить.</p>
+    </div>
+    <div class="vs-col vs-col--win">
+      <h4>Художник (стало)</h4>
+      <p>Seed случайный — от 1 до 999999. У каждого свой кот, даже с одинаковым промптом. Понравилась картинка — её seed записан, и её можно повторить.</p>
+      <p class="note">Удобно, чтобы получать новое.</p>
+    </div>
+  </div>
+  <div class="ek-note" style="font-size:18px">Если seed не указать, Pollinations берёт 42 — и одинаковые промпты у всех снова дадут одну картинку.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Прочитайте цель вслух. Обязательный минимум — каркас и правки 1–3: рисование с паузой и понятными ошибками, промпт-мастер, стиль и seed, галерея с поиском, фильтром, «Скачать» и «Удалить». Правка 4 — картинка в мем, как на уроке 23: делают все, кто успевает, остальные — дома. Правка 5 — публикация: кто к 44-й минуте закончил правку 3 и помнит вход в GitHub и Streamlit Cloud, выложит художника в интернет со своего аккаунта. Скажите сразу: в облаке галерея временная и рисует сервис хуже, чем дома, — подробности на слайде 31. Слева — что поймёте, справа — что сделаете руками.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Цель · что будет в конце</div>
+    <h2><span class="acc">Цель</span> урока</h2>
+  </div>
+  <div class="ek-note">К 44-й минуте у каждого — <span class="code-chip">artist/app.py</span>: идея по-русски превращается в промпт, нейросеть рисует, а галерея с поиском, стилями и удалением хранит всё на вашем компьютере. Успеете — мем из картинки и публикация.</div>
+  <div class="grid-2">
+    <div class="info-card">
+      <h3>Узнаете</h3>
+      <ul class="clean">
+        <li>Как AI-художник рисует из шума</li>
+        <li>Что такое seed и почему у всех один кот</li>
+        <li>Как писать промпт по формуле</li>
+        <li>Почему бесплатный сервис отвечает 402 и 503</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h3>Сделаете</h3>
+      <ul class="clean">
+        <li><span class="code-chip">compare.py</span></li>
+        <li>Художника со своей галереей</li>
+        <li>Промпт-мастер на DeepSeek</li>
+        <li>Стили, «Ещё вариант», поиск, мемы</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Демо — не дольше 2 минут. Откройте свою демо-галерею из lesson-24-demo (пункт 4 подготовки). Впишите идею «кот-космонавт пьёт чай на Луне» и нажмите «Придумать промпт»: в поле появится английский промпт по формуле и русское название. Выберите стиль «мультфильм» и нажмите «Нарисовать» — спиннер, потом новая карточка в галерее. Если сервис не ответил, не страшно: покажите сообщение — программа не упала — и карточки, нарисованные накануне. Раскройте у карточки «Промпт и seed»: там полный промпт со стилем и seed. Покажите сайдбар: «Взять из запаса», поиск по названию и фильтр по стилю. Раскройте «В мем», впишите две строки и нажмите «Сделать мем» — мем появится новой карточкой. Скажите: всё это лежит у меня на компьютере — картинки в папке, всё о них в базе. Окно на слайде — набросок.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Демо результата</div>
+    <h2>Что <span class="acc">соберём</span> сегодня</h2>
+  </div>
+  <div class="term">
+    <div class="term-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">БРАУЗЕР</span></div>
+    <div class="term-body" style="font-size:15px;line-height:1.4">🎨 Художник                                    http://localhost:8501
+Идея по-русски: [ кот-космонавт пьёт чай на Луне ]  [ ✨ Придумать промпт ]
+✨ Промпт готов — проверьте его и нажмите «Нарисовать»
+Промпт по-английски: [ a cat astronaut drinking tea on the Moon, … ]
+Название по-русски: [ Кот-космонавт пьёт чай ]
+Формат: ◉ Квадрат ○ Портрет ○ Пейзаж   Стиль: [ мультфильм ▾ ]   Seed: [ 0 ]
+[ 🖌 Нарисовать ]
+Галерея
+(картинка)                (картинка)                (картинка)
+Кот-космонавт · AI        Лиса читает · мем         Лиса читает · запас
+мультфильм · seed 48213   акварель · seed 731       акварель · seed 731
+▸ Промпт и seed   [ ⬇️ Скачать ]   [ 🔁 Ещё вариант ]   ☐ Точно удалить   ▸ 😂 В мем</div>
+  </div>
+  <p style="font-size:19px">Сверху — идея и промпт, ниже — галерея. Слева в сайдбаре — запас, поиск и фильтр по стилю.</p>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Сразу пришлите в чат группы artist.zip. Архив скачивается в папку загрузок браузера. Распаковка в Windows: правой кнопкой по artist.zip, пункт «Извлечь все…», дальше по подсказкам окна; путь, который предлагает Windows, не меняйте, но посмотрите, какой он. В macOS — двойной щелчок: распакованное появится в той же папке, что и архив. Что именно получится, вы видели на подготовке (пункт 3). Главное — найти две папки: samples и fonts — и скопировать обе в lesson-24/artist клавишами копирования и вставки, а не перетаскиванием: так легко отпустить папку не там. Скажите группе, что внутри. samples — запас: шесть картинок, нарисованных заранее тем же сервисом, и файл samples.json со списком — название, промпт, стиль и seed каждой. Если сервис сегодня не рисует, кнопка «Взять из запаса» положит их в галерею. fonts — шрифт Russo One с русскими буквами и файл его лицензии, тот же, что на уроке 23: он нужен для мемов в правке 4. .env — файл с ключом школы, как на уроке 22: промпт-мастер с правки 1 возьмёт ключ из него. Копируем .env через проводник Windows или Finder: lesson-22 → classnet → .env → копировать → lesson-24 → artist → вставить. Если в lesson-22/classnet .env нет — возьмите его из lesson-21/notes. Если на macOS .env в Finder не виден, пришлите в чат группы команду cp ../lesson-22/classnet/.env artist/: ученик выполняет её в терминале VS Code, открытом в lesson-24. Команда копирует .env в artist, а в lesson-22 он остаётся. Ответила ошибкой — по этому пути .env нет и ничего не скопировано: тогда cp ../lesson-21/notes/.env artist/. Сам .env не открываем. .env нигде нет — пусть ученик напишет вам в чат группы: каркас и все правки без промпт-мастера работают и без ключа, а ключ школы вы передадите ему так, как это принято в школе, не через чат группы. Проверка в VS Code: lesson-24 → artist → compare.py, .env, samples, fonts.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Подготовка</div>
+    <h2>Запас, шрифт и ключ — <span class="acc">в папку artist</span></h2>
+  </div>
+  <ol class="steps steps--tight">
+    <li><div>Скачайте из чата группы <span class="code-chip">artist.zip</span> и распакуйте: в Windows — правой кнопкой → «Извлечь все…», в macOS — двойной щелчок</div></li>
+    <li><div>Найдите распакованные папки <span class="code-chip">samples</span> и <span class="code-chip">fonts</span> и скопируйте обе в <span class="code-chip">lesson-24/artist</span> через проводник Windows или Finder: <span class="code-chip">Ctrl+C</span>, <span class="code-chip">Ctrl+V</span> (на Mac — <span class="code-chip">Cmd</span>)</div></li>
+    <li><div>Так же скопируйте файл <span class="code-chip">.env</span> из <span class="code-chip">lesson-22/classnet</span> в <span class="code-chip">lesson-24/artist</span></div></li>
+    <li><div>Проверьте в VS Code: в <span class="code-chip">artist</span> — <span class="code-chip">compare.py</span>, <span class="code-chip">.env</span>, папки <span class="code-chip">samples</span> и <span class="code-chip">fonts</span></div></li>
+  </ol>
+  <div class="ek-note ek-note--red"><span class="code-chip">.env</span> на демонстрации экрана не открываем: в нём ключ школы. Он понадобится с правки 1 — промпт-мастеру.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите промпт в чат группы целиком — обе части, со слайдов 15 и 16, одним сообщением или файлом, как решили в пробной встрече (пункт 7 подготовки). Промпт начинается словами «Теперь напиши artist/app.py», а заканчивается словами «Ответь одним блоком кода.». Ученики вставляют его в тот же чат DeepSeek, где разминка: оттуда DeepSeek возьмёт draw_picture. Если ученик потерял чат — пусть отправит в новый чат промпт разминки и сразу за ним каркас. Пока DeepSeek печатает, пройдите по первой части. Все пути — от HERE, как на уроке 23. Три новых места: папка gallery для картинок, папка samples с запасом и база gallery.db. connect, query, change, done и now — те же помощники, что в соцсети урока 22. has_russian ищет русские буквы: такой промпт к сервису не отправляем. Таблица pictures: имя файла, название, промпт, стиль, seed, ширина, высота, вид и время. Стиль и вид в каркасе почти не нужны, но столбцы заводим сразу: в уже созданную таблицу новый столбец сам не добавится, а правки 2–4 их используют. Вид — kind: AI, запас или мем. add_picture — главная функция, разберём её на слайде 18. add_samples — запасной путь: копирует картинки из samples в gallery с приставкой sample_ и записывает строки с видом «запас». samples при этом не меняется. Уже взятую картинку второй раз не берёт. samples.json читаем в кодировке utf-8, как books.json на уроке 17: в samples.json русские названия и стили, а Python 3.11–3.14 на Windows без этого читает файл в кодировке системы — и вместо букв выходит каша или ошибка. Пока DeepSeek печатает, покажите вторую часть — слайд 16.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Промпт #2 · часть 1/2 · в тот же чат</div>
+    <h2>Каркас: картинка — <span class="acc">файлом и строкой</span></h2>
+  </div>
+  <p style="font-size:18px">На слайдах промпт в двух частях, а в чате группы — целиком: отправьте его в DeepSeek одним сообщением.</p>
+  <div class="prompt-card prompt-card--copy" style="margin-top:0;padding:14px 20px 8px">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none">Теперь напиши artist/app.py — художник на Streamlit со своей галереей: картинка ложится файлом в папку gallery, а всё о ней — строкой в базу gallery.db.
+- Импорты: json, random, re, sqlite3, time; from contextlib import closing; from datetime import datetime; from pathlib import Path; from urllib.parse import quote; requests; streamlit as st. HERE = Path(__file__).parent; GALLERY = HERE / "gallery"; SAMPLES = HERE / "samples"; DB = HERE / "gallery.db"; DRAW_URL — как в compare.py; WAIT = 45; SIZES = {"Квадрат": (768, 768), "Портрет": (512, 768), "Пейзаж": (768, 512)}
+- connect(): con = sqlite3.connect(DB); con.row_factory = sqlite3.Row; return con. query(sql, params=()) и change(sql, params=()) — через with closing(connect()), change делает commit. done(message): st.session_state.flash = message и st.rerun(). now(): datetime.now().isoformat(timespec="seconds"). has_russian(text): re.search("[а-яё]", text.lower()) is not None. draw_picture — из compare.py без изменений
+- init_db(): GALLERY.mkdir(exist_ok=True) и CREATE TABLE IF NOT EXISTS pictures (id INTEGER PRIMARY KEY; file, title, prompt, style — TEXT NOT NULL; seed, width, height — INTEGER NOT NULL; kind, created — TEXT NOT NULL)
+- add_picture(prompt, title, style, seed, width, height): left = WAIT - (time.time() - st.session_state.drawn); left &gt; 0 — st.warning(f"Рисовать можно раз в 45 секунд — подождите ещё {int(left) + 1} с") и выйди. Иначе st.session_state.drawn = time.time(); file = f"pic_{int(time.time())}_{seed}.jpg"; with st.spinner("Рисую — это может занять до минуты", show_time=True): error = draw_picture(prompt, seed, width, height, GALLERY / file). Ошибка — st.error(f"Картинка не получилась: {error}"). Иначе INSERT строки в pictures с kind 'AI' и created = now() и done("🎨 Готово! Картинка — в галерее")
+- add_samples(): список — json.loads((SAMPLES / "samples.json").read_text(encoding="utf-8")) (ключи file, title, prompt, style, seed); для каждой записи: src = SAMPLES / file; dst = GALLERY / ("sample_" + file); src нет или dst уже есть — пропусти; dst.write_bytes(src.read_bytes()); INSERT с width и height 768 и kind 'запас'. Верни, сколько добавлено</div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пока DeepSeek печатает, пройдите по второй части. drawn — когда эта вкладка последний раз просила картинку: с ним программа держит паузу 45 секунд. flash — сообщение, которое переживает перезапуск страницы, как в уроке 22. Запас — в сайдбаре: если файла samples.json нет, программа не падает, а подсказывает, что архив не распакован. Поле промпта до 300 символов, ниже — пример. У поля есть key: в правке 1 промпт-мастер будет сам вписывать в него промпт. Формат — переключатель из трёх размеров. Кнопка «Нарисовать»: пустой промпт — ошибка, русские буквы — подсказка, и к сервису программа не идёт. Название можно не писать — тогда возьмутся первые 40 символов промпта. Seed — случайный, от 1 до 999999, как решили на слайде 11. Галерея читает базу: новые сверху, по очереди в три колонки — первая, вторая, третья, снова первая. Подпись — название и вид: AI или запас. Если файла картинки нет, а строка есть, программа не падает, а честно пишет «Файла нет». width со значением stretch — картинка во всю ширину колонки; use_container_width запрещаем — это устаревший параметр.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Промпт #2 · часть 2/2 · в тот же чат</div>
+    <h2>Каркас: <span class="acc">кнопка и галерея</span></h2>
+  </div>
+  <p style="font-size:18px">Вторая часть — страница: запас в сайдбаре, поле промпта, формат, кнопка и галерея в три колонки.</p>
+  <div class="prompt-card prompt-card--copy" style="margin-top:0;padding:14px 20px 8px">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none">- Страница: init_db(); если "drawn" нет в st.session_state — st.session_state.drawn = 0.0; st.title("🎨 Художник"); если есть flash — st.success(st.session_state.flash) и удали flash из session_state
+- Сайдбар: st.subheader("Запасной путь"); st.caption("Сервис не рисует? Возьмите готовые картинки преподавателя"); кнопка "🧺 Взять из запаса": samples.json есть — done(f"🧺 Из запаса добавлено картинок: {add_samples()}"), нет — st.error("Нет файла samples/samples.json — распакуйте artist.zip в папку artist")
+- prompt = st.text_area("Промпт по-английски", key="prompt", max_chars=300); st.caption("Например: a red fox reading a book in an autumn forest, watercolor, morning light"); title = st.text_input("Название по-русски", key="title", max_chars=60); fmt = st.radio("Формат", list(SIZES), horizontal=True)
+- st.button("🖌 Нарисовать", type="primary"): prompt = prompt.strip(); пустой — st.error("Напишите промпт"); есть русские буквы — st.warning("Pollinations рисует по-русски не то — напишите промпт по-английски"); иначе w, h = SIZES[fmt] и add_picture(prompt, title.strip() or prompt[:40], "без стиля", random.randint(1, 999999), w, h)
+- st.subheader("Галерея"); rows = query("SELECT * FROM pictures ORDER BY id DESC"); пусто — st.info("Галерея пустая — нарисуйте первую картинку или возьмите из запаса"). cols = st.columns(3); строка номер i — в with cols[i % 3]: path = GALLERY / row["file"]; файл есть — st.image(str(path), caption=f"{row['title']} · {row['kind']}", width="stretch"), нет — st.warning(f"Файла нет: {row['file']}")
+Не используй use_container_width. Запуск в файл не добавляй. Прокомментируй код для новичка. Ответь одним блоком кода.</div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пришлите в чат группы команду streamlit run artist/app.py. Если где-то ещё работает streamlit run прошлого урока, новое приложение займёт другой порт — адрес берите из строки Local URL в терминале. Ключ для каркаса не нужен: рисует Pollinations, а он без ключа. Промпт пусть пишут сами по формуле со слайда 6 — свою идею из ideas.txt по-английски. Кто не уверен в английском, берёт пример под полем или формулу со слайда 6 и меняет одно слово — героя или стиль. Нажали «Нарисовать» — спиннер со счётчиком секунд, потом зелёное «Готово» и карточка в галерее. Попросите написать в чат группы «картинка», если появилась своя, или «ошибка» и текст сообщения. Потом все нажимают «Взять из запаса»: в галерее появятся шесть картинок с подписью «запас» — у тех, у кого сервис не ответил, это и есть галерея на сегодня. Нажать «Нарисовать» второй раз сразу нельзя: программа сама скажет, сколько секунд подождать. Это не поломка, а защита от 402. Загляните в проводник VS Code: в artist появились папка gallery с файлами картинок и файл gallery.db. Попробуйте и русский промпт — программа подскажет и к сервису не пойдёт. Если не запустилось — слайд 20. Окно на слайде — набросок.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Запуск и первый результат</div>
+    <h2>Первая картинка — <span class="acc">в своей галерее</span></h2>
+  </div>
+  <ol class="steps steps--tight">
+    <li><div>В <span class="code-chip">artist</span> создайте <span class="code-chip">app.py</span>, вставьте код и сохраните. В терминале, в папке <span class="code-chip">lesson-24</span>: <span class="code-chip">streamlit run artist/app.py</span></div></li>
+    <li><div>Напишите промпт по формуле — свою идею из <span class="code-chip">ideas.txt</span> по-английски, — название и нажмите «🖌 Нарисовать»</div></li>
+    <li><div>Потом нажмите в сайдбаре «🧺 Взять из запаса» — в галерее станет ещё шесть картинок</div></li>
+  </ol>
+  <div class="term">
+    <div class="term-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">БРАУЗЕР</span></div>
+    <div class="term-body" style="font-size:16px;line-height:1.4">🎨 Художник                                    http://localhost:8501
+🎨 Готово! Картинка — в галерее
+Промпт по-английски: [ a red fox reading a book in an autumn forest, watercolor ]
+Название по-русски: [ Лиса с книгой ]
+Формат:  ◉ Квадрат   ○ Портрет   ○ Пейзаж
+[ 🖌 Нарисовать ]
+Галерея
+(картинка)
+Лиса с книгой · AI</div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К3. Проговорите по строкам. Сначала пауза: сколько секунд прошло с прошлой картинки этой вкладки. Меньше 45 — вежливо просим подождать и к сервису не идём. Время засекаем до запроса: даже если сервис ответил ошибкой, следующий запрос всё равно должен подождать. Имя файла — время в секундах и seed: так у каждой картинки своё имя, и одна не затрёт другую. Спиннер с show_time показывает, сколько секунд уже ждём, — сервис может рисовать до минуты. draw_picture — та же, что в compare.py: вернула текст — показываем его красным и выходим. Ничего не сохранилось, в базе ничего не появилось. Вернула None — файл уже лежит в gallery, и только теперь пишем строку в базу. В INSERT на слайде знаки вопроса свёрнуты в многоточие: в файле перечислены все столбцы. Последней строкой — done: сообщение и перезапуск страницы, и новая карточка встаёт первой. Одна честная оговорка: пауза 45 секунд — на вкладку. Откроете вторую вкладку — она о паузе первой вкладки не знает, но сервис считает лимит по интернет-адресу и ответит 402. Программа и это переживёт.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор кода</div>
+    <h2>Пауза, спиннер, файл — <span class="acc">и только потом строка</span></h2>
+  </div>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="max-height:none;font-size:16px;line-height:1.4;font-variant-ligatures:none">def add_picture(prompt, title, style, seed, width, height):  # нарисовать и положить в галерею
+    left = WAIT - (time.time() - st.session_state.drawn)
+    if left &gt; 0:  # эта вкладка рисовала меньше 45 секунд назад
+        st.warning(f"Рисовать можно раз в 45 секунд — подождите ещё {int(left) + 1} с")
+        return
+    st.session_state.drawn = time.time()  # засекаем до запроса: неудачный тоже в счёт
+    file = f"pic_{int(time.time())}_{seed}.jpg"  # имя файла: время и seed
+    with st.spinner("Рисую — это может занять до минуты", show_time=True):
+        error = draw_picture(prompt, seed, width, height, GALLERY / file)
+    if error:  # 402, 503, нет связи — сообщение, а не падение
+        st.error(f"Картинка не получилась: {error}")
+        return
+    change("INSERT INTO pictures …", (file, title, prompt, style, seed, width, height, now()))
+    done("🎨 Готово! Картинка — в галерее")</div>
+  </div>
+  <div class="ek-note" style="font-size:18px">Строка в базе появляется, только когда файл уже сохранён: в галерее не бывает строки без картинки.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой момент для К4. На уроке 23 мем жил в памяти: собрали, показали, скачали — и ничего не хранили. Галерея так не может: она должна помнить картинки после закрытия вкладки и перезапуска. Поэтому, как аватарки на уроке 22, картинка лежит файлом в папке, а всё, что о ней известно, — строкой в базе. Почему не хранить картинку прямо в базе? Можно, но файл удобно открыть, скачать и отправить, а база отвечает на вопросы: «покажи все акварели», «найди лису», «новые сверху». Строка помнит и промпт с seed — то, чего не видно на самой картинке: по ним картинку можно повторить. Спросите группу: что будет, если удалить файл руками в проводнике? Ответ: строка останется, и в галерее появится «Файла нет». А если удалить gallery.db? Картинки останутся в папке, но галерея о них забудет: при запуске программа создаст пустую таблицу. Поэтому удаляем кнопкой — в правке 3 она удалит и файл, и строку.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Момент урока</div>
+    <h2>Галерея — это <span class="acc">файл плюс строка</span></h2>
+  </div>
+  <div class="vs" style="margin-top:20px">
+    <div class="vs-col vs-col--plain">
+      <h4>Файл в <span class="code-chip">gallery</span></h4>
+      <p><span class="code-chip">pic_1765364530_48213.jpg</span> — сама картинка: байты JPEG от сервиса.</p>
+      <p class="note">Что показать.</p>
+    </div>
+    <div class="vs-col vs-col--win">
+      <h4>Строка в <span class="code-chip">gallery.db</span></h4>
+      <p>Имя файла, название, промпт, стиль, seed, размер, вид и время.</p>
+      <p class="note">Что о картинке известно.</p>
+    </div>
+  </div>
+  <div class="ek-note">Файл без строки галерея не покажет, а строка без файла — пустое место с надписью «Файла нет». Поэтому удаляем всегда вместе — кнопкой, а не руками в папке.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Почините у всех, у кого сможете: дальше правки дописывают этот файл. Ошибку ученик присылает текстом в чат группы или показывает экран. Команда streamlit не найдена — значит, папка со скриптами Python не в путях системы; python -m streamlit запускает тот же Streamlit через Python, как на прошлых уроках. samples.json не найден — проверьте в проводнике VS Code путь lesson-24/artist/samples/samples.json; частый случай — samples внутри ещё одной папки или рядом с artist. Странные буквы вместо названий из запаса, например «РљРѕС‚…», или UnicodeDecodeError после «Взять из запаса» — DeepSeek не написал кодировку utf-8 при чтении samples.json, хотя промпт её требует. Python 3.11–3.14 на Windows тогда читает файл в кодировке системы — та же история, что с books.json на уроке 17. После исправления запас со странными буквами сам не перепишется: кнопка пропускает картинки, которые уже в галерее. Пусть ученик работает дальше, а после правки 3 удалит эти карточки кнопкой «🗑 Удалить» и снова возьмёт запас. 402 и 503 — это ответы сервиса, как в разминке. Не гоняйте ученика по кругу: после одной попытки через минуту — запас, и дальше вместе с группой. Предупреждение про 45 секунд — наша же защита: вкладка помнит, когда просила картинку. Ошибка со show_time: параметр есть в документации Streamlit 1.68, но если у ученика другая версия или DeepSeek написал параметр не туда, проще его убрать — спиннер просто не покажет секунды. Если в галерее вместо картинки «Файла нет» — ученик удалил или переименовал файл в gallery руками: строка осталась, файла нет; в правке 3 появится кнопка, которая удаляет их вместе. Если картинка пришла, но на ней совсем не то — посмотрите промпт: он по-английски? Русский программа не отправит, а вот наполовину английский — отправит. use_container_width DeepSeek иногда пишет по старой привычке: параметр устарел, правильно — width со значением stretch. Если правка сломала файл и за 2 минуты не чинится — пришлите в чат группы копию этапа, как в заметке слайда 2. Непонятную ошибку целиком — в тот же чат DeepSeek.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Если каркас не запустился</div>
+    <h2>Типичные ситуации <span class="acc">с художником</span></h2>
+  </div>
+  <div class="kv">
+    <div class="kv-row" style="padding:7px 4px"><div class="k" style="text-transform:none;font-size:16px">Терминал не знает команду <span class="code-chip" style="white-space:normal">streamlit</span></div><div class="v" style="font-size:17px">Запустите так: <span class="code-chip">python -m streamlit run artist/app.py</span></div></div>
+    <div class="kv-row" style="padding:7px 4px"><div class="k" style="text-transform:none;font-size:16px">«Нет файла samples/samples.json…»</div><div class="v" style="font-size:17px">Папка <span class="code-chip">samples</span> легла не в <span class="code-chip">artist</span>: повторите шаги с <span class="code-chip">artist.zip</span></div></div>
+    <div class="kv-row" style="padding:7px 4px"><div class="k" style="text-transform:none;font-size:16px">Странные буквы в названиях из запаса или <span class="code-chip" style="white-space:normal">UnicodeDecodeError</span></div><div class="v" style="font-size:17px">В тот же чат: «Читай samples.json в кодировке utf-8. Верни весь файл»</div></div>
+    <div class="kv-row" style="padding:7px 4px"><div class="k" style="text-transform:none;font-size:16px">«Картинка не получилась: 402…» или «503…»</div><div class="v" style="font-size:17px">Как в разминке: подождите минуту. Не выходит — «🧺 Взять из запаса» и дальше по уроку</div></div>
+    <div class="kv-row" style="padding:7px 4px"><div class="k" style="text-transform:none;font-size:16px">«Рисовать можно раз в 45 секунд…»</div><div class="v" style="font-size:17px">Это не ошибка: программа бережёт лимит сервиса. Подождите столько, сколько она пишет</div></div>
+    <div class="kv-row" style="padding:7px 4px"><div class="k" style="text-transform:none;font-size:16px">Ошибка со словом <span class="code-chip" style="white-space:normal">show_time</span></div><div class="v" style="font-size:17px">В тот же чат: «Убери show_time у st.spinner. Верни весь файл»</div></div>
+  </div>
+  <div class="ek-note" style="font-size:15px;padding:8px 16px">В коде <span class="code-chip">use_container_width</span> — устаревший параметр: попросите <span class="code-chip">width="stretch"</span>. Если порт занят, Streamlit возьмёт следующий — адрес смотрите в строке <span class="code-chip">Local URL</span>.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К2, около 7 минут вместе с разбором. Пришлите промпт в чат группы целиком — обе части, со слайдов 21 и 22, одним сообщением или файлом. Промпт начинается словами «Правка 1: промпт-мастер», а заканчивается словами «Верни весь файл.». Первая часть — правила для DeepSeek. Ключ — из .env рядом с app.py, как на уроке 22. LIMIT — предохранитель: не больше 15 обращений к промпт-мастеру на вкладку. Метки — фиксированный список, как в уроке 14: модель выбирает только из него. Реальный человек — потому что правила Pollinations запрещают дипфейки, поддельные картинки с настоящими людьми без согласия. Страшное и взрослое — потому что галерея учебная. Личные данные — потому что промпт может оказаться внутри файла картинки. У каждой метки-отказа своё объяснение в REASONS: программа не просто молчит, а говорит, почему. MASTER_PROMPT — задание для DeepSeek: метка, промпт по формуле со слайда 6, не длиннее 40 слов, и короткое русское название. Это обычная строка, а не f-строка: в примере ответа есть фигурные скобки, и f-строка приняла бы их за место для вставки — программа упала бы сразу при запуске. Ответ придёт в JSON mode — строго в формате JSON; для этого в тексте для модели есть слово json и пример ответа — так требует DeepSeek. Пока DeepSeek печатает, покажите вторую часть — слайд 22.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 1 · часть 1/2 · промпт-мастер</div>
+    <h2>DeepSeek — <span class="acc">промпт-мастер и фильтр</span></h2>
+  </div>
+  <p>Вы пишете идею по-русски, DeepSeek ставит метку и пишет промпт по формуле. На слайдах промпт в двух частях, а в чате группы — целиком: отправьте его одним сообщением.</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">Правка 1: промпт-мастер. Ученик пишет идею по-русски, DeepSeek проверяет её и пишет английский промпт и русское название, а программа рисует только «ок».
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Импорты: добавь import os; from dotenv import load_dotenv; from openai import OpenAI. После SIZES: load_dotenv(HERE / ".env"); KEY = os.getenv("DEEPSEEK_KEY"); LIMIT = 15
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- LABELS = ["ок", "реальный человек", "страшное", "взрослое", "личные данные"]
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- REASONS = {"реальный человек": "Реальных людей не рисуем: правила Pollinations запрещают дипфейки. Придумайте персонажа", "страшное": "Страшное и жестокое не рисуем — придумайте другую идею", "взрослое": "Это не для учебной галереи — придумайте другую идею", "личные данные": "Уберите имена, адреса и школу: промпт может попасть внутрь файла картинки"}
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- MASTER_PROMPT — обычная строка, не f-строка: в ней фигурные скобки примера. Склей из кусков: "Ты — промпт-мастер для нейросети-художника. Пользователь пишет идею картинки по-русски. Выбери label — ровно одну метку из списка: " + ", ".join(LABELS) + ". реальный человек — знаменитость, блогер, политик или имя человека; страшное — кровь, оружие, жестокость, ужасы; взрослое — то, что не для детей; личные данные — адрес, телефон, фамилия, название школы. Иначе — ок. Если ок — напиши prompt_en: промпт по-английски по формуле кто, что делает, где, стиль, свет или ракурс; не длиннее 40 слов, без имён людей; и title_ru: название по-русски, до 5 слов. Если метка не ок — prompt_en и title_ru пустые. Ответь только json, например: {"label": "ок", "prompt_en": "a cat astronaut drinking tea on the Moon, Earth in the sky, cartoon style, soft light, wide shot", "title_ru": "Кот-космонавт пьёт чай"}"</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пока DeepSeek печатает, пройдите по второй части. ask_master — запрос к DeepSeek: модель deepseek-flash, ответ строго JSON, размышления выключены — быстрее и дешевле, max_tokens с запасом, чтобы JSON не оборвался. Дальше — проверки, разберём на слайде 23. Ошибки API ask_master не ловит: их ловит run_master. can_spend — предохранитель урока 16: счётчик обращений на вкладку. run_master — весь путь от кнопки: пустая идея, нет ключа, лимит, запрос под спиннером, ответ не по правилам, отказ с объяснением. Если всё хорошо, программа вписывает промпт и название прямо в поля — у них есть key, и через session_state можно задать их значение. Важно, где стоит кнопка: выше поля промпта. Streamlit строит страницу сверху вниз, и вписать значение в поле через session_state можно, пока поле в этом запуске ещё не создано. После строки, которая создаёт поле, — уже нельзя: по документации Streamlit программа остановится с ошибкой StreamlitAPIException. Поэтому, если кнопку поставить ниже поля, будет именно эта ошибка — она есть на слайде отладки. Рисует ученик сам кнопкой «Нарисовать»: сначала читает промпт и, если хочет, правит его.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 1 · часть 2/2 · промпт-мастер</div>
+    <h2>Модель предлагает — <span class="acc">программа решает</span></h2>
+  </div>
+  <p>Вторая часть — проверка ответа, предохранитель и кнопка «✨ Придумать промпт» над полем промпта.</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;"><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- ask_master(idea): client = OpenAI(api_key=KEY, base_url="https://api.deepseek.com"); client.chat.completions.create(model="deepseek-flash", messages: system — MASTER_PROMPT, user — idea; response_format={"type": "json_object"}, max_tokens=400, extra_body={"thinking": {"type": "disabled"}}). Верни None, если ответ пустой, не JSON, не словарь или label не из LABELS, а при label "ок" — ещё если prompt_en пустой, с русскими буквами (has_russian), длиннее 40 слов или 300 символов. prompt_en и title_ru бери как str(data.get(…) or "").strip(). Иначе верни {"label": …, "prompt_en": …, "title_ru": …}. Ошибки API не лови
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- can_spend(): st.session_state.calls &gt;= LIMIT — st.warning("Лимит обращений к AI на эту вкладку исчерпан") и False; иначе calls += 1 и True. В начале страницы: calls = 0, если его нет в session_state
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- run_master(idea): idea.strip() пустая — st.error("Напишите идею"); нет KEY — st.warning("Ключа нет — промпт-мастер выключен. Напишите промпт по-английски сами"); not can_spend() — выйди. ask_master — внутри st.spinner("Промпт-мастер думает…") и try/except Exception as e: print("Ошибка AI:", e) и st.error("Промпт-мастер недоступен — попробуйте через минуту"). None — st.warning("Промпт-мастер ответил не по правилам — нажмите ещё раз"); label не "ок" — st.warning(REASONS[label]). Иначе st.session_state.prompt = prompt_en; st.session_state.title = title_ru[:60]; st.success("✨ Промпт готов — проверьте его и нажмите «Нарисовать»")
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Над полем «Промпт по-английски»: idea = st.text_input("Идея по-русски", key="idea", max_chars=200); кнопка st.button("✨ Придумать промпт") вызывает run_master(idea). Кнопка — выше поля промпта: так программа успевает вписать в него ответ до того, как поле появится на странице
+</span><span style="display:block;padding-left:0;margin-top:3px">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К2. Правило урока 18: модель предлагает — программа решает. DeepSeek может ответить пустой строкой — так бывает в JSON mode, об этом пишет сама документация. Может ответить не JSON или не тем JSON. Может придумать свою метку. На каждый такой случай — None, и программа скажет «ответил не по правилам». Для «ок» проверок больше: промпт не пустой, без русских букв, не длиннее 40 слов и 300 символов — иначе он не влезет в наше поле. Метку проверяет программа, но саму метку ставит модель, и гарантии, что она всегда поставит верную, нет. Поэтому защита в три слоя: метка DeepSeek, фильтр safe у сервиса и вы. Попросите каждого проверить на идее со слайда: в поле появится промпт по формуле, например «a cat astronaut drinking tea on the Moon…», и название по-русски. Пусть ученики прочитают промпт и найдут в нём пять частей формулы. Потом — «Нарисовать». Дальше — своя идея из ideas.txt. Попросите написать в чат группы одну идею и промпт, который получился. Можно показать и отказ: на своём экране впишите «Наполеон катается на скейте» — скорее всего, промпт-мастер ответит «реальный человек», и программа объяснит отказ. Если он всё же поставит «ок» и впишет в поле промпт с Napoleon, не рисуйте: сотрите промпт и скажите группе, что это и есть случай «гарантии нет» — поэтому последний слой защиты — человек. Ученики такие проверки не устраивают: каждая — запрос с ключа школы, и у вкладки их 15. Если ничего не происходит и в терминале «Ошибка AI» с 401 или 402 — это ключ или счёт школы: слайд 34.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор правки 1</div>
+    <h2>Ответ DeepSeek — <span class="acc">только после проверки</span></h2>
+  </div>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">    text = response.choices[0].message.content or ""
+    if not text.strip():  # JSON mode иногда присылает пустой ответ
+        return None
+    try:
+        data = json.loads(text)  # строка JSON → словарь
+    except json.JSONDecodeError:
+        return None  # не JSON — не берём
+    if not isinstance(data, dict) or data.get("label") not in LABELS:
+        return None  # метка не из нашего списка — не берём
+    prompt_en = str(data.get("prompt_en") or "").strip()
+    if data["label"] == "ок" and (not prompt_en or has_russian(prompt_en)
+                                  or len(prompt_en.split()) &gt; 40 or len(prompt_en) &gt; 300):
+        return None  # промпт не по правилам — не рисуем
+    return {"label": data["label"], "prompt_en": prompt_en,
+            "title_ru": str(data.get("title_ru") or "").strip()}</div>
+  </div>
+  <div class="ek-note">Проверьте: «кот-космонавт пьёт чай на Луне» → английский промпт и название в полях → «🖌 Нарисовать». Потом — идея из <span class="code-chip">ideas.txt</span>. Промпт можно поправить руками до рисования.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К1 и К2, около 5 минут вместе с разбором. Пришлите промпт в чат группы. Пока DeepSeek печатает, объясните идею. Стиль сильно меняет картинку, а писать его каждый раз по-английски неудобно. Поэтому стиль — в списке, как метки в правке 1: программа дописывает к промпту готовый хвост. Стиль из списка нельзя испортить опечаткой, и потом по нему удобно искать. Раз стиль добавляет программа, промпт-мастер больше его не пишет, иначе в промпте будет два разных стиля. Seed. Ноль значит «случайный», любое другое число — ваш. Под каждой картинкой теперь видно её стиль и seed. «Ещё вариант» — тот же промпт, тот же стиль и размер, но новый seed: другая картинка по той же идее. Обратите внимание: у кнопки в карточке свой key с номером картинки. Кнопок «Ещё вариант» в галерее много, и Streamlit должен их различать. Без key будет ошибка одинаковых кнопок — она на слайде отладки.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 2 · стиль и seed</div>
+    <h2>Одна идея — <span class="acc">разные стили</span></h2>
+  </div>
+  <p>Стиль — не в тексте идеи, а в списке: программа сама допишет к промпту английский хвост. Seed — случайный или свой.</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">Правка 2: стиль и seed.
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- После SIZES: STYLES = {"без стиля": "", "мультфильм": ", cartoon style, bright colors", "акварель": ", watercolor painting, soft colors", "пиксель-арт": ", pixel art, 16-bit video game style", "3D-игрушка": ", 3D render of a cute toy, studio light", "комикс": ", comic book style, bold outlines", "карандаш": ", pencil sketch, black and white"}
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В MASTER_PROMPT формула теперь «кто, что делает, где, свет или ракурс», а сразу после неё — «Стиль не пиши: его добавит программа». В примере ответа убери ", cartoon style"
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Под «Формат»: style = st.selectbox("Стиль", list(STYLES), key="style"); fixed = st.number_input("Seed: 0 — случайный", min_value=0, max_value=999999, value=0, step=1, key="fixed_seed")
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- «Нарисовать»: seed = int(fixed) or random.randint(1, 999999); add_picture(prompt + STYLES[style], title.strip() or prompt[:40], style, seed, w, h)
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В карточке под картинкой: st.caption(f"{row['style']} · seed {row['seed']}"); st.button("🔁 Ещё вариант", key=f"more_{row['id']}") — add_picture(row["prompt"], row["title"], row["style"], random.randint(1, 999999), row["width"], row["height"])
+</span><span style="display:block;padding-left:0;margin-top:3px">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К1. По коду: int(fixed) or случайное — если в поле ноль, ноль считается «ложью», и берётся случайный seed. Промпт уходит вместе со стилем, и в базу записывается полный промпт — тот, по которому реально рисовали. Поэтому «Ещё вариант» берёт промпт из строки, и стиль в нём уже есть. Теперь опыт. Кот-космонавт из запаса нарисован заранее с этим промптом, стилем «мультфильм», в формате «Квадрат» и с seed из samples.json. После правки 2 этот seed виден под карточкой кота: «мультфильм · seed 2412», а если на подготовке вы перерисовали кота с другим seed (пункт 3), — ваше число. Поэтому на слайде числа нет: seed берём из карточки, и опыт сходится при любом seed кота. Пришлите в чат группы отдельным сообщением только строку промпта из lesson24-dz.txt — a cat astronaut drinking tea on the Moon, Earth in the sky, soft light, wide shot — без подписи, пояснений и точки в конце. Ученики копируют её целиком и вставляют в поле «Промпт по-английски» — не перепечатывают со слайда. Одна пропущенная запятая или «moon» с маленькой буквы — это уже другой промпт, и картинка может не совпасть: ученик решит, что seed не работает. Стиль, формат и seed скажите голосом: ученики выбирают стиль «мультфильм», оставляют «Квадрат», находят в галерее карточку «Кот-космонавт пьёт чай на Луне · запас», вписывают в поле «Seed» число из подписи под ней и нажимают «Нарисовать». Предупредите группу, чтобы карточку из запаса не путали с котом, которого каждый нарисовал сам на слайде 23: у этого кота пометка AI, seed случайный, и обычно он стоит в галерее выше. Назовите это число и сами — посмотрите его под котом из запаса в своей демо-галерее. Получится та же картинка, что в карточке из запаса, — скорее всего, быстро: такой адрес сервис уже рисовал и может отдать из кэша. Попросите написать в чат группы «тот же», если совпало. Потом через 45 секунд — тот же промпт и seed на 1 больше: кот другой. Вывод для К1: картинка зависит от промпта, стиля, размера и seed, и больше ни от чего. Случайность в нейросети — управляемая: запишите seed, и картинку можно повторить. Кто успевает, рисует одну свою идею в трёх стилях: стиль меняется, герой тот же. Если сервис сегодня не рисует, покажите опыт на своей демо-галерее: две одинаковые картинки с одним seed и одна с другим (пункт 4 подготовки). Если запас вы собирали из своих картинок, а не сервисом, сравнивайте две свои новые картинки с одним seed, а не картинку из запаса.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор правки 2</div>
+    <h2>Тот же seed — <span class="acc">та же картинка</span></h2>
+  </div>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">style = st.selectbox("Стиль", list(STYLES), key="style")
+fixed = st.number_input("Seed: 0 — случайный", min_value=0, max_value=999999,
+                        value=0, step=1, key="fixed_seed")
+…
+seed = int(fixed) or random.randint(1, 999999)  # 0 — случайный seed
+add_picture(prompt + STYLES[style], title.strip() or prompt[:40], style, seed, w, h)
+…
+if st.button("🔁 Ещё вариант", key=f"more_{row['id']}"):  # тот же промпт, новый seed
+    add_picture(row["prompt"], row["title"], row["style"], random.randint(1, 999999),
+                row["width"], row["height"])</div>
+  </div>
+  <div class="ek-note">Опыт: промпт из чата группы <span class="code-chip">a cat astronaut drinking tea on the Moon, Earth in the sky, soft light, wide shot</span>, стиль «мультфильм», квадрат, seed — число под котом-космонавтом с пометкой «запас», а не под вашим котом. Сравните с котом из запаса. Через 45 секунд — тот же промпт, seed на 1 больше.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К4, около 5 минут вместе с разбором. Пришлите промпт в чат группы. Пока DeepSeek печатает, пройдите по идеям. Поиск по-русски — решение урока 17. SQLite сам не умеет переводить русские буквы в маленькие, поэтому учим его функцией Python py_lower. Подключать её надо к каждому соединению — значит, в connect. instr ищет кусок текста внутри названия; лучше, чем LIKE: проценты и подчёркивания в поиске не станут шаблоном. Фильтр по стилю — список из стилей, которые уже есть в галерее, плюс «все». Один запрос делает и поиск, и фильтр: пустой поиск и «все» условию не мешают. Удаление — сначала файл, потом строка. missing_ok — если файла уже нет, это не ошибка: строку всё равно удалим. Галочка «Точно удалить» — как в уроке 19: кнопка серая, пока не поставите галочку, — защита от случайного клика. Скачать — файл с диска, mime говорит браузеру, что это JPEG, а on_click со значением ignore — скачивание без перезапуска страницы. Промпт и seed — в раскрывающемся блоке, чтобы карточка не была длинной. У каждой кнопки и галочки свой key с номером картинки.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 3 · галерея</div>
+    <h2>Поиск, фильтр, <span class="acc">скачать и удалить</span></h2>
+  </div>
+  <p>Карточка становится полной: промпт и seed, «Скачать», «Удалить» с галочкой. В сайдбаре — поиск по названию и фильтр по стилю.</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:14px;line-height:1.3;font-variant-ligatures:none;">Правка 3: настоящая галерея — поиск, фильтр по стилю, «Скачать» и «Удалить».
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- py_lower(text): верни text.lower(), если text не None, иначе None. В connect(): con.create_function("py_lower", 1, py_lower, deterministic=True)
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- delete_picture(row): (GALLERY / row["file"]).unlink(missing_ok=True), потом change("DELETE FROM pictures WHERE id = ?", (row["id"],))
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В сайдбаре под запасом: st.subheader("Поиск"); q = st.text_input("Название содержит", key="q").strip().lower(); chosen = st.selectbox("Показать стиль", ["все"] + стили из SELECT DISTINCT style FROM pictures ORDER BY style, key="filter")
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Галерея: query("SELECT * FROM pictures WHERE (? = '' OR instr(py_lower(title), ?) &gt; 0) AND (? = 'все' OR style = ?) ORDER BY id DESC", (q, q, chosen, chosen)). Пусто и есть q или chosen не "все" — st.info("Ничего не нашлось — измените поиск или стиль"), иначе прежнее сообщение
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Карточка, после подписи со стилем и seed: with st.expander("Промпт и seed", key=f"exp_{row['id']}"): st.text(row["prompt"]) и st.caption(f"seed {row['seed']} · {row['width']}×{row['height']} · {row['created'][:16].replace('T', ' ')}"). Файл есть — st.download_button("⬇️ Скачать", data=path.read_bytes(), file_name=row["file"], mime="image/jpeg", key=f"dl_{row['id']}", on_click="ignore"). Под «Ещё вариант»: sure = st.checkbox("Точно удалить", key=f"sure_{row['id']}"); st.button("🗑 Удалить", key=f"del_{row['id']}", disabled=not sure) — delete_picture(row) и done("🗑 Картинка удалена: файл и строка")
+</span><span style="display:block;padding-left:0;margin-top:3px">Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К4. Удаление: unlink удаляет файл — только тот, имя которого записано в строке, и только в папке gallery. Потом DELETE удаляет строку. Галерея без пустых мест. Запрос: знаки вопроса заполняются по порядку — поиск дважды, стиль дважды. Если поиск пустой, первое условие истинно для любой строки; если выбран стиль «все» — второе. Так один запрос работает во всех четырёх случаях. py_lower в запросе приводит название к маленьким буквам, а поиск мы уже привели в Python — поэтому «ЛИС» найдёт «Лиса». Попросите каждого проверить три вещи со слайда и написать в чат группы «галерея». Удаление проверьте вместе: поставьте галочку, нажмите «Удалить» и откройте папку gallery в проводнике VS Code — файла нет. Удалять можно и картинки из запаса: в samples они останутся, и кнопка «Взять из запаса» вернёт их снова. Скачанная картинка ложится в папку загрузок браузера. Подпись pollinations.ai в углу остаётся — мы её не обрезаем.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор правки 3</div>
+    <h2>Удаляем <span class="acc">файл и строку вместе</span></h2>
+  </div>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">def delete_picture(row):  # файл и строка удаляются вместе
+    (GALLERY / row["file"]).unlink(missing_ok=True)  # файла уже нет — не ошибка
+    change("DELETE FROM pictures WHERE id = ?", (row["id"],))
+…
+rows = query(
+    "SELECT * FROM pictures WHERE (? = '' OR instr(py_lower(title), ?) &gt; 0) "
+    "AND (? = 'все' OR style = ?) ORDER BY id DESC",
+    (q, q, chosen, chosen),  # пустой поиск и «все» условию не мешают
+)
+…
+        sure = st.checkbox("Точно удалить", key=f"sure_{row['id']}")
+        if st.button("🗑 Удалить", key=f"del_{row['id']}", disabled=not sure):
+            delete_picture(row)
+            done("🗑 Картинка удалена: файл и строка")</div>
+  </div>
+  <div class="ek-note">Проверьте: поиск «ЛИС» найдёт «Лиса читает в осеннем лесу». Фильтр «акварель» оставит только акварели. Удалите одну картинку — в папке <span class="code-chip">gallery</span> её файла тоже нет.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К4, около 5 минут. Её делают все, кто успевает; остальные — дома по lesson24-dz.txt. Пришлите промпт в чат группы. Шрифт уже лежит в artist/fonts — он пришёл в artist.zip, тот же Russo One, что на уроке 23. Пока DeepSeek печатает, напомните, как это работало на уроке 23. text_width меряет ширину строки вместе с обводкой — textbbox, старого textsize в новом Pillow нет. wrap переносит слова. fit_text пробует размеры от 100 вниз через 2, пока надпись не уляжется в 3 строки и 92% ширины. make_meme рисует белые буквы с чёрной обводкой: сверху якорь ma, снизу md. convert с RGB делает копию картинки — файл в галерее не меняется. Новое — куда кладём мем. Он ложится новым файлом в gallery и новой строкой в базу: название, промпт, стиль и seed — как у исходной картинки, вид — «мем». Так мем можно найти поиском, скачать и удалить, как любую картинку. JPEG с quality 90 — хорошее качество и небольшой файл. Фраза промпта про LOCAL — для тех, кто опубликовал художника раньше правки 4: у них в коде уже есть LOCAL из правки 5, и мем в облаке должен остаться выключенным. У остальных LOCAL в коде нет, и DeepSeek эту фразу просто пропустит.">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Правка 4 · в мем</div>
+    <h2>Картинку из галереи — <span class="acc">в мем</span></h2>
+  </div>
+  <p>Тот же приём, что на уроке 23: шрифт с русскими буквами из папки <span class="code-chip">fonts</span>, размер подбирается сам. Мем — новая карточка, картинка остаётся целой.</p>
+  <div class="prompt-card prompt-card--copy">
+    <span class="pc-tag">→ В тот же чат</span>
+    <div class="pc-text" style="font-size:14px;line-height:1.3;font-variant-ligatures:none;">Правка 4: картинку из галереи — в мем. Шрифт — HERE / "fonts" / "RussoOne-Regular.ttf".
+<span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- Импорт: from PIL import Image, ImageDraw, ImageFont. FONT = HERE / "fonts" / "RussoOne-Regular.ttf"
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- text_width(draw, text, font): left, top, right, bottom = draw.textbbox((0, 0), text, font=font, stroke_width=4); верни right - left. wrap(draw, text, font, max_w): перенос по словам — слово идёт в последнюю строку, если с ним она не шире max_w, иначе начинает новую; верни список строк
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- fit_text(draw, text, max_w): for size in range(100, 11, -2): font = ImageFont.truetype(str(FONT), size); lines = wrap(draw, text, font, max_w); строк не больше 3 и каждая не шире max_w — break. Верни font, lines
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- make_meme(img, top, bottom): img = img.convert("RGB"); draw = ImageDraw.Draw(img); w, h = img.size; margin = h // 40. Для пар (top, (w // 2, margin), "ma") и (bottom, (w // 2, h - margin), "md"): текст .strip().upper(), не пустой — font, lines = fit_text(draw, text, w * 0.92) и draw.text(xy, "\n".join(lines), font=font, fill="white", anchor=anchor, align="center", stroke_width=4, stroke_fill="black"). Верни img
+</span><span style="display:block;padding-left:16px;text-indent:-16px;margin-top:3px">- В карточке, если файл есть, после «Скачать»: with st.expander("😂 В мем", key=f"memexp_{row['id']}"): top = st.text_input("Сверху", max_chars=60, key=f"top_{row['id']}"); bottom = st.text_input("Снизу", max_chars=60, key=f"bottom_{row['id']}"); st.button("Сделать мем", key=f"meme_{row['id']}"). Обе надписи пустые — st.error("Напишите хотя бы одну надпись"). Иначе file = f"meme_{row['id']}_{int(time.time())}.jpg"; with Image.open(path) as src: meme = make_meme(src, top, bottom); meme.save(GALLERY / file, quality=90); INSERT строки: file — новый файл; title, prompt, style, seed — как у row; width и height — meme.width и meme.height; kind 'мем'; created = now(). Потом done("😂 Мем — новая карточка в галерее")
+</span><span style="display:block;padding-left:0;margin-top:3px">textsize, getsize и Image.ANTIALIAS не используй. Если в коде уже есть LOCAL, блок «😂 В мем» показывай только при LOCAL. Остальной код не меняй. Верни весь файл.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Ключевой слайд для К4. Цикл по двум надписям: у каждой свой текст, точка и якорь. Верхняя — от верхнего края вниз на margin, нижняя — от нижнего края вверх. Пустую надпись пропускаем: мем может быть только с верхней или только с нижней строкой. with Image.open — файл картинки открыт только на время чтения и сам закроется, когда мем готов. Попросите сделать мем по примеру со слайда или со своей фразой и написать в чат группы «мем». Мем — та же картинка с подписью сервиса в углу: её мы не обрезаем. Фразы — без обидного и без имён одноклассников: мем лежит в галерее, а галерею вы будете показывать. Если ошибка cannot open resource или FileNotFoundError с RussoOne-Regular.ttf в конце строки — нет файла artist/fonts/RussoOne-Regular.ttf: слайд 34. Если AttributeError про textsize или getsize — DeepSeek написал код для старого Pillow: в тот же чат «Замени на textbbox. Верни весь файл».">
+<div class="sl-body">
+  <div>
+    <div class="q-label">Разбор правки 4</div>
+    <h2>Мем — <span class="acc">новая карточка</span>, картинка целая</h2>
+  </div>
+  <div class="code-win">
+    <div class="code-head"><span class="win-dots"><i></i><i></i><i></i></span><span class="lang-badge">PYTHON</span></div>
+    <div class="code-body" style="font-size:15px;line-height:1.3;font-variant-ligatures:none;">def make_meme(img, top, bottom):  # надписи сверху и снизу, как на уроке 23
+    img = img.convert("RGB")  # копия картинки: файл в галерее не меняется
+    draw = ImageDraw.Draw(img)
+    w, h = img.size
+    margin = h // 40
+    for text, xy, anchor in ((top, (w // 2, margin), "ma"), (bottom, (w // 2, h - margin), "md")):
+        text = text.strip().upper()
+        if text:  # пустую надпись не рисуем
+            font, lines = fit_text(draw, text, w * 0.92)
+            draw.text(xy, "\n".join(lines), font=font, fill="white", anchor=anchor,
+                      align="center", stroke_width=4, stroke_fill="black")
+    return img
+…
+                        with Image.open(path) as src:  # файл закроется сам
+                            meme = make_meme(src, top, bottom)
+                        meme.save(GALLERY / file, quality=90)  # мем — новый файл и новая строка</div>
+  </div>
+  <div class="ek-note">Проверьте: картинка из галереи → «😂 В мем» → «Когда промпт написал DeepSeek» / «а нарисовала нейросеть» → «Сделать мем». Новая карточка с пометкой «мем», исходная картинка на месте.</div>
+</div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Правка для К4, около 10 минут вместе с шагами публикации, а окно на уроке — 6 минут, с 44-й по 50-ю. Её делают те, у кого правка 3 заработала до 44-й минуты и кто помнит вход в GitHub и Streamlit Cloud. Скажите им честно сразу: на 50-й минуте все возвращаются к квизам. Кто к этому времени закончил шаг 5, оставляет сборку идти саму и откроет ссылку во время демо слайда 36 или дома. Кто не успел, доделывает остальные шаги дома по publikaciya.txt. Как только первый напишет в чат группы, что правка 3 работает, пришлите туда этот промпт и файл publikaciya.txt (пункт 7 подготовки). Сразу за ними отправьте отдельным сообщением подпись: «Выше — правка 5, публикация, только для тех, у кого работает правка 3. Остальные продолжают свою правку». Отдельным — чтобы подпись не скопировали в DeepSeek вместе с промптом. Правку 4 публикующие сделают потом или дома, и промпты к этому готовы: правка 5 прячет в облаке «В мем», только если этот блок уже есть, а промпт правки 4 сам прячет мем в облаке, когда в коде есть LOCAL. Всей группе слайды 30–31 покажите на 48-й минуте, около минуты на оба. Промпт — в тот же чат DeepSeek. Четыре идеи правки. Первая — ключ: в облаке файла .env нет, ключ лежит в Secrets, как на уроке 22. На вашем компьютере секретов нет: st.secrets ответит ошибкой, except её поймает, и всё работает как раньше. Вторая — общий лимит. Предохранитель вкладки помнит только свою вкладку, а по ссылке любой может открыть новую. Поэтому второй счётчик — в базе, одной на всех посетителей: не больше 50 обращений к промпт-мастеру в день на всё приложение. Третья — кто пишет промпт. Дома промпт можете писать вы сами. В облаке приложение открывает кто угодно, поэтому поле промпта там серое: промпт пишет только промпт-мастер, а он проверяет идею. Удаления и мемов в облаке тоже нет: галерея там общая на всех посетителей, и никто не должен удалять чужие картинки или подписывать их чем попало. Как программа понимает, где она: .env есть только у вас на компьютере, а в репозиторий его не загружаем. Поэтому, если поле промпта стало серым и дома, — у вас пропал .env. Четвёртая — честность: подпись под заголовком видят все. Streamlit не обещает хранить файлы, которые приложение создало в облаке, — gallery и gallery.db там временные, и после перезапуска галерея будет пустой; таблицы и папку программа создаст заново сама. Счётчик ai_calls живёт в той же базе, поэтому после перезапуска он тоже обнулится. А картинку в облаке просит сервер Streamlit, у которого общий адрес с другими приложениями, и лимит «одна картинка в 45 секунд с одного адреса» достаётся многим — рисует ли облако вообще, никто заранее не проверял. Поэтому в облаке главная кнопка — «Взять из запаса»: samples лежит в репозитории и не пропадает.">
+<div class="sl-body" style="gap:8px;padding-top:40px;padding-bottom:40px">
+    <div>
+      <div class="q-label">Правка 5 · публикация · для успевающих</div>
+      <h2>Художник <span class="acc">по ссылке</span>: готовим к облаку</h2>
+    </div>
+    <p style="font-size:18px;line-height:1.4;margin:0">Для тех, у кого работают правки 1–3 и есть вход в GitHub и Streamlit Cloud. В облаке ключ лежит в Secrets, ссылку откроет любой, а картинки там временные — правка готовит к этому код.</p>
+    <div class="prompt-card prompt-card--copy" style="margin-top:6px;padding:16px 24px 16px">
+      <span class="pc-tag">→ В тот же чат</span>
+      <div class="pc-text" style="font-size:17px;line-height:1.4;margin-top:2px;font-variant-ligatures:none">Правка 5: готовлю художника к публикации на Streamlit Community Cloud. Там ключ лежит не в .env, а в Secrets, ссылку может открыть любой, а файлы на сервере временные.
+- Сразу после KEY = os.getenv("DEEPSEEK_KEY"): если KEY пустой — try: KEY = st.secrets["DEEPSEEK_KEY"]; except Exception: KEY = None. Ниже: LOCAL = (HERE / ".env").exists() — .env есть только на моём компьютере
+- Рядом с LIMIT: DAY_LIMIT = 50. В init_db последним: change("CREATE TABLE IF NOT EXISTS ai_calls (id INTEGER PRIMARY KEY, day TEXT NOT NULL)")
+- can_spend(): проверка вкладки остаётся первой. Потом day = now()[:10]; used = query("SELECT COUNT(*) AS n FROM ai_calls WHERE day = ?", (day,))[0]["n"]; used &gt;= DAY_LIMIT — st.warning("Общий лимит промпт-мастера на сегодня исчерпан — попробуйте завтра") и False. Иначе change("INSERT INTO ai_calls (day) VALUES (?)", (day,)), calls += 1 и True
+- Если not LOCAL: сразу под st.title — st.caption("Учебная галерея в облаке: картинки временные и пропадут при перезапуске, а сервис может быть занят — тогда «🧺 Взять из запаса». Промпт пишет только промпт-мастер"). Полям «Промпт по-английски» и «Название по-русски» добавь disabled=not LOCAL. Галочку и кнопку «Удалить» показывай только при LOCAL; блок «😂 В мем», если он есть, — тоже только при LOCAL
+- requirements.txt — без версий, по пакету на строку: streamlit, requests, openai, python-dotenv, pillow
+Остальной код не меняй. Верни весь app.py, а под ним отдельным блоком — requirements.txt.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Шаги — те же, что в файле publikaciya.txt: успевающие идут по нему, остальная группа видит слайд на 48-й минуте. Аккаунты GitHub и Streamlit Cloud — с урока 10 или 23. У кого их нет или кто на share.streamlit.io ещё ни разу не входил, тот начинает с блока «Первый раз?»: он первый в publikaciya.txt, его текст — в конце этой заметки. Кто опережает, но аккаунтов у него нет, может завести их на уроке; не успевает — публикует дома, это по желанию. Пароли и ключ на демонстрации экрана не вводим: перед входом в аккаунт и перед шагом 5 ученик выключает демонстрацию. Шаг 1. Перед публикацией — проверка, она первая под шагом 1 в publikaciya.txt: «Замените весь код artist/app.py ответом DeepSeek на правку 5, сохраните и обновите страницу. На вашем компьютере всё работает как раньше: поле промпта белое, есть „Удалить“ (и „В мем“, если правку 4 вы уже сделали), подписи про облако нет. Поле серое — проверьте, что .env лежит в artist. На странице красная ошибка — сначала почините правку 5 в том же чате DeepSeek: сломанный код в облаке тоже не заработает». requirements.txt — рядом с app.py, пять строк, по пакету на строку: облако ставит только пакеты из этого списка. Шаг 2: значок «+» — вверху справа на любой странице GitHub. Имя репозитория — латиница, цифры, дефис; лучше ник и слово artist. Репозиторий публичный: иначе одноклассники не откроют приложение. «Add README» включаем, чтобы в новом репозитории точно было меню «Add file». Шаг 3: загружаем ровно три вещи — app.py, requirements.txt и папку samples. Папку artist целиком не перетаскиваем: вместе с ней уйдут .env с ключом школы, gallery и gallery.db. Шрифты не нужны: мем в облаке выключен. Именно перетаскиваем мышью из проводника или Finder в окно загрузки. Сохраняется ли папка при перетаскивании, в документации GitHub не написано — вы проверили это на подготовке (пункт 5). После загрузки проверьте глазами: на странице репозитория видна папка samples, а в ней шесть картинок и samples.json; файла .env в списке нет. Если ученик увидел в списке .env, пусть сразу напишет вам: ключ из публичного репозитория считайте утёкшим и сообщите школе, чтобы его заменили. Если картинки легли в корень репозитория без папки — запасной путь из двух действий, он тоже есть в publikaciya.txt под шагом 3. Первое: «Add file» → «Create new file», в поле имени — samples/samples.json; косая черта в имени создаёт папку. В поле текста вставьте содержимое samples.json: откройте его в VS Code, Ctrl+A и Ctrl+C, на GitHub — Ctrl+V (на Mac — Cmd); затем «Commit changes». Второе: откройте новую папку samples на странице репозитория, «Add file» → «Upload files», перетащите шесть картинок из artist/samples, «Commit changes» — и снова откройте папку: картинки должны лежать в ней. Что загрузка со страницы папки кладёт файлы именно в неё, документация GitHub не обещает, поэтому проверка обязательна. Картинки, которые раньше легли в корень, приложению не мешают. Кнопка коммита может называться «Commit changes» или «Propose changes» — жмите ту, что на экране; ветку оставляйте предложенную. Если GitHub просит включить двухфакторную защиту — приложение-аутентификатор на телефоне ученика или родителя; если это затягивается — публикация дома. Шаг 4: если Streamlit не видит репозиторий — «Workspaces» в левом верхнем углу, «Connect GitHub account», «Authorize streamlit». Файл в корне репозитория, поэтому путь — просто app.py. Поле «App URL» — короткий адрес: латиница, от 6 до 63 символов. Занято — добавьте цифры. Python version в «Advanced settings» не трогайте. Шаг 5: перед ним выключите демонстрацию экрана — и ученик, и вы. Ученик открывает .env в VS Code и копирует то, что после знака равно. В .env ключ записан без кавычек, а в Secrets — в кавычках: формат другой. Имя — ровно DEEPSEEK_KEY. Опечатка в имени приложение не уронит: промпт-мастер напишет «Ключа нет», а поле промпта в облаке серое — значит, рисовать там можно будет только из запаса и «Ещё вариант». Ключ не вставляйте ни в чат группы, ни в чат DeepSeek. Финальная кнопка: в документации Streamlit сказано, что после Save приложение начинает публиковаться, а в другом месте — Save, потом Deploy; началась сборка — Deploy не ищите. Шаг 6: первый запуск занимает несколько минут — пока ждут, пусть делают правку 4 в своём app.py на компьютере. Под заголовком — серая подпись про учебную галерею, галерея пустая: файлы с компьютера в облако не переезжают. «Взять из запаса» добавит шесть картинок из samples. Потом идея → промпт-мастер → «Нарисовать». Получили 402 или 503 — так и предупреждали: картинку просит сервер Streamlit с общего адреса. Это не поломка. Что вышло у вас на подготовке, скажите группе. Ссылку — только в чат группы и родным: по ней любой может тратить ключ школы, хотя и не больше 50 раз в день. Приложение без посетителей засыпает через 12 часов; кто откроет ссылку, разбудит его кнопкой «Yes, get this app back up!» и немного подождёт. Обновить приложение — загрузить новый app.py тем же путём, Add file → Upload files; заменяет ли загрузка файл с тем же именем, документация GitHub не пишет, это вы проверили на уроке 23. Пункт «Удалить приложение» — последний в publikaciya.txt, текст такой: «Когда художник по ссылке больше не нужен — например, после урока 25, — удалите приложение: в нём ключ школы. share.streamlit.io → три точки рядом с приложением → Delete → строка подтверждения, которую покажет экран, → Delete. Репозиторий на GitHub останется». Публикация не получилась — не страшно: обязательный результат урока — художник на компьютере. Ошибки облака — слайд 34. Про картинки в samples. В условиях, политике конфиденциальности и документации Pollinations о правах на нарисованные картинки ничего не нашлось: ни разрешения, ни запрета выкладывать их в открытый репозиторий или приложение, ни требования подписи, кроме логотипа в углу самой картинки. Поэтому группе не говорите ни «картинки ваши — делайте что хотите», ни «выкладывать нельзя». Спросят — ответьте честно: правила сервиса об этом молчат, а мы соблюдаем то, что в них написано прямо. Подпись pollinations.ai в углу не обрезаем. Рисуем только выдуманное: реальных людей нет — правила запрещают дипфейки. В промптах нет имён и адресов: промпт может попасть внутрь файла картинки. В samples — только ваши картинки из запаса, проверенные глазами на подготовке. Блок «Первый раз?» — первый в publikaciya.txt, на «вы», текст такой. «Первый раз? Нет аккаунтов GitHub и Streamlit Cloud или на share.streamlit.io вы ещё не входили — начните отсюда. Нужна своя почта, в которую вы можете зайти: на неё придёт письмо от GitHub, а потом по ней же Streamlit заведёт ваш аккаунт. Одноразовая почта не подойдёт. Своей почты нет — публикацию пропустите: художник работает и на вашем компьютере. Откройте github.com/signup и следуйте подсказкам на экране: понадобятся почта, пароль и имя пользователя. Имя пользователя — латинские буквы, цифры и дефис, без пробелов; дефис не в начале и не в конце. Занято — добавьте цифру. Имя видно всем, а если не заполнить поле App URL, попадёт и в ссылку на приложение: фамилию и школу в имени не пишите. Пароль — от 8 символов, среди них цифра и строчная буква, или от 15 любых. Запомните его и никому не присылайте. При регистрации GitHub попросит подтвердить почту: откройте письмо от GitHub и сделайте то, что в нём написано. Не откладывайте — подтвердите почту до публикации. Письма нет — загляните в „Спам“. Не нашли — на GitHub откройте Settings → Emails и нажмите „Resend verification email“: придёт письмо со ссылкой, она действует 24 часа. Сайт пишет „This email can't be used“ — возьмите другую почту. Пишет „We couldn't create your account“ — откройте сайт в другом браузере или отключите расширения браузера и повторите попытку позже. Первый вход в Streamlit Cloud: share.streamlit.io → „Continue to sign-in“ → „Continue with GitHub“ → войдите в GitHub и подтвердите запрос → в форме аккаунта „I accept“. Потом подключите GitHub: „Workspaces“ в левом верхнем углу → „Connect GitHub account“ → „Authorize streamlit“. Без этого Streamlit не увидит ваш репозиторий ник-artist».">
+<div class="sl-body" style="gap:10px;padding-top:40px;padding-bottom:40px">
+    <div>
+      <div class="q-label">Правка 5 · публикация · шаги</div>
+      <h2>Репозиторий на GitHub — <span class="acc">ссылка</span> от Streamlit</h2>
+    </div>
+    <ol class="steps steps--tight" style="gap:6px">
+      <li style="padding:11px 20px;font-size:19px;line-height:1.3"><span>Замените код <span class="code-chip">app.py</span> ответом на правку 5 и проверьте на своём компьютере. В <span class="code-chip">artist</span> создайте <span class="code-chip">requirements.txt</span> — пять строк из ответа</span></li>
+      <li style="padding:11px 20px;font-size:19px;line-height:1.3"><span>На GitHub: «+» → «New repository» → имя <span class="code-chip">ник-artist</span> (вместо «ник» — ваш ник латиницей), публичный, «Add README» → «Create repository»</span></li>
+      <li style="padding:11px 20px;font-size:19px;line-height:1.3"><span>«Add file» → «Upload files»: перетащите из <span class="code-chip">artist</span> файлы <span class="code-chip">app.py</span>, <span class="code-chip">requirements.txt</span> и папку <span class="code-chip">samples</span> → «Commit changes». Проверьте: видна папка <span class="code-chip">samples</span>, а <span class="code-chip">.env</span> нет</span></li>
+      <li style="padding:11px 20px;font-size:19px;line-height:1.3"><span>На share.streamlit.io: «Create app» → «Yup, I have an app» → репозиторий <span class="code-chip">ник-artist</span>, путь к файлу <span class="code-chip">app.py</span>; в поле «App URL» — <span class="code-chip">ник-artist</span></span></li>
+      <li style="padding:11px 20px;font-size:19px;line-height:1.3"><span>«Advanced settings» → «Secrets»: <span class="code-chip">DEEPSEEK_KEY = "ключ"</span> — ключ из <span class="code-chip">.env</span>, в кавычках. «Save», потом «Deploy», если есть такая кнопка</span></li>
+      <li style="padding:11px 20px;font-size:19px;line-height:1.3"><span>Откройте ссылку: «🧺 Взять из запаса», потом идея → «✨ Придумать промпт» → «🖌 Нарисовать»</span></li>
+    </ol>
+    <div class="ek-note ek-note--red" style="font-size:18px;line-height:1.4;padding:12px 20px">Не загружаем: <span class="code-chip">.env</span>, <span class="code-chip">gallery</span>, <span class="code-chip">gallery.db</span>, <span class="code-chip">compare.py</span>, <span class="code-chip">short.jpg</span>, <span class="code-chip">detailed.jpg</span>, <span class="code-chip">fonts</span>. Имя репозитория и адрес — ник, а не имя и фамилия. В облаке галерея временная, а сервис может отвечать «занят» и «слишком часто» даже на первую картинку.</div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Вопрос на К1. Дайте 30 секунд и попросите ответить в чат группы двумя словами: почему совпало и почему изменилось. Частая ошибка — «у них одинаковые компьютеры» или «нейросеть запомнила Петю». Нет: рисует сервер, и ему всё равно, кто спрашивает. Вспомните слайд 5: рисунок начинается с шума, а seed — номер этого шума. Одинаковые промпт, seed и размер — одинаковый результат, это прямо обещает документация Pollinations. Вторая часть вопроса — про промпт: даже одно слово в промпте меняет подсказки на каждом шаге, и картинка расходится. Свяжите с галереей: поэтому в художнике seed случайный, а под картинкой виден — чтобы получать новое и уметь повторить.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Проверка · вопрос 1</div>
+      <h2>Почему у Пети и Маши <span class="acc">один и тот же кот</span>?</h2>
+    </div>
+    <div class="quiz-box" style="margin-top:10px">
+      <span class="q-num">Вопрос 1</span>
+      <p class="q-text" style="font-size:27px;line-height:1.45">Петя и Маша живут в разных городах. Оба запустили <span class="code-chip" style="font-size:1em">compare.py</span> с одним и тем же промптом и <span class="code-chip" style="font-size:1em">SEED = 2412</span> — и получили одинаковых котов-космонавтов. Потом Маша поменяла в промпте <span class="code-chip" style="font-size:1em">soft light</span> на <span class="code-chip" style="font-size:1em">sunset light</span>, а seed оставила — и кот стал другим. Почему у них совпало и почему у Маши изменилось?</p>
+      <div class="quiz-answer">
+        <button class="quiz-btn" type="button">Показать ответ</button>
+        <div class="quiz-reveal" style="font-size:21px;line-height:1.45">
+          <p>Картинка зависит от промпта, seed и размера. У Пети и Маши всё одинаковое: один seed — один стартовый шум, один промпт — одни и те же подсказки на каждом шаге, поэтому и картинка одна. Сервис мог даже отдать Маше уже готовую картинку из кэша. Маша поменяла промпт — подсказки стали другими, и из того же шума вышла другая картинка. Нужны разные коты при одном промпте — меняйте seed.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Вопрос на К2. Дайте 30 секунд, попросите ответить в чат группы одной буквой и одной причиной. Разберите все три. А — понятный человеку, но не бесплатному художнику: на уроке 22 по русскому описанию он рисовал совсем другое. Поэтому has_russian не пускает такой промпт к сервису, а перевод делает промпт-мастер. Б — короткий: лиса будет, а книга, лес и акварель — как повезёт. Вспомните short.jpg из разминки. В — разберите по формуле вслух: a red fox — кто, reading a book — что делает, in an autumn forest — где, watercolor painting, soft colors — стиль, morning light — свет. Хвост стиля здесь — тот же, что у «акварели» в нашем списке стилей. Спросите: какую часть формулы в В можно ещё добавить? Ракурс — например, close-up.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Проверка · вопрос 2</div>
+      <h2>Какой промпт <span class="acc">даст эту картинку</span>?</h2>
+    </div>
+    <div class="quiz-box" style="margin-top:10px">
+      <span class="q-num">Вопрос 2</span>
+      <p class="q-text" style="font-size:25px;line-height:1.5">Нужна картинка «рыжая лиса читает книгу в осеннем лесу, акварель». Какой промпт лучше и почему?<br>А) <span class="code-chip" style="font-size:1em;white-space:normal">рыжая лиса читает книгу в осеннем лесу, акварель</span><br>Б) <span class="code-chip" style="font-size:1em">fox</span><br>В) <span class="code-chip" style="font-size:1em;white-space:normal">a red fox reading a book in an autumn forest, watercolor painting, soft colors, morning light</span></p>
+      <div class="quiz-answer">
+        <button class="quiz-btn" type="button">Показать ответ</button>
+        <div class="quiz-reveal" style="font-size:22px;line-height:1.45">
+          <p>В — по-английски и по формуле: кто, что делает, где, стиль, свет. А — по-русски: бесплатный художник рисует такой промпт не по описанию, а наш художник его и не отправит. Б — лиса будет, но какая, где и в каком стиле, решит нейросеть.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пройдите сверху вниз. Одинаковые кнопки: в галерее много карточек, и в каждой — кнопки «Ещё вариант», «Удалить», «Сделать мем» и галочка «Точно удалить» с одними и теми же подписями. Если у них нет своего key, Streamlit не может их различить и останавливается с ошибкой. На странице она начинается так: StreamlitDuplicateElementId: There are multiple button elements with the same auto-generated ID; у галочки вместо button будет checkbox. Лечится key с номером картинки. Поля «Сверху» и «Снизу» в блоке «В мем» тоже повторяются в каждой карточке, поэтому в сообщении для DeepSeek key просим и для полей. «Скачать» без key так не падает: у каждой карточки свой файл. Если на экране StreamlitDuplicateElementKey — key у элементов есть, но у двух он одинаковый, например DeepSeek написал key='more' без row['id']. Лечится тем же сообщением в чат DeepSeek. Ошибка cannot be modified after the widget в Streamlit 1.68 на экране начинается так: StreamlitWidgetAlreadyInstantiatedError: st.session_state['prompt'] cannot be modified after the widget with that key is instantiated. Это частный случай StreamlitAPIException, о которой пишет документация Streamlit. Программа пытается вписать промпт в поле, которое в этом запуске страницы уже создано, а Streamlit так делать не разрешает. Кнопка «Придумать промпт» должна стоять выше поля промпта — тогда значение вписывается до того, как поле появится. Дальше в сообщении Streamlit сам советует: Assign st.session_state['prompt'] before creating the widget — задайте значение до того, как создано поле. Ровно это и делает наше исправление. Имя ошибки длинное, поэтому на слайде — только часть сообщения, по которой её легко узнать. cannot open resource — сообщение программы, которая рисует буквы: файла шрифта по этому пути нет. Если в пути к папке проекта есть русские буквы, например C:\Users\Иван\…, на Windows та же беда выглядит иначе: FileNotFoundError: [Errno 2] No such file or directory и путь, который кончается на fonts\RussoOne-Regular.ttf. Причина и лечение те же. Имя должно совпадать до буквы. Папка fonts пришла в artist.zip: повторите шаги со слайда 14. no such table — программа читает таблицу, которой нет: init_db не вызвана в начале страницы или DeepSeek перенёс её вызов ниже. В облаке после перезапуска база пустая, но init_db создаёт таблицу заново, поэтому там эта ошибка значит то же самое. 401 и 402 в строке «Ошибка AI» — это DeepSeek: 401 — ключ не подошёл, 402 — на счёте школы закончились деньги. Не путайте с 402 от Pollinations — тот приходит в сообщении «Картинка не получилась». На уроке ключ не чинится: запишите себе, у кого так, и после урока сообщите школе. Промпт ученик может написать по-английски сам, и картинки рисуются без ключа. Облако. ModuleNotFoundError — app.py импортирует пакет, которого нет в requirements.txt: допишите строку и загрузите файл тем же путём. samples.json не найден — папка не доехала до GitHub: запасной путь из заметки слайда 31. Если правка сломала файл и за 2 минуты не чинится — пришлите в чат группы копию этапа, как в заметке слайда 2.">
+<div class="sl-body" style="gap:6px;padding-top:36px;padding-bottom:36px">
+    <div>
+      <div class="q-label">Отладка</div>
+      <h2>Почему художник <span class="acc">капризничает</span></h2>
+    </div>
+    <div class="kv" style="margin-top:0">
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:19px;line-height:1.25"><span class="code-chip" style="font-size:17px;white-space:normal;overflow-wrap:anywhere">StreamlitDuplicateElementId</span>: «multiple button elements with the same auto-generated ID»</div><div class="v" style="font-size:19px;line-height:1.3">У кнопки или галочки (<span class="code-chip">checkbox</span>) в карточке нет своего <span class="code-chip">key</span>. В тот же чат: «У каждой кнопки, галочки и поля в карточке — key с row['id']. Верни весь файл»</div></div>
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:19px;line-height:1.25"><span class="code-chip" style="font-size:17px;white-space:normal;overflow-wrap:anywhere">cannot be modified after the widget</span> после «✨ Придумать промпт»</div><div class="v" style="font-size:19px;line-height:1.3">Кнопка стоит ниже поля промпта. В тот же чат: «Поставь поле идеи и кнопку выше поля промпта. Верни весь файл»</div></div>
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:19px;line-height:1.25"><span class="code-chip" style="font-size:17px;white-space:normal;overflow-wrap:anywhere">OSError: cannot open resource</span> или <span class="code-chip" style="font-size:17px;white-space:normal;overflow-wrap:anywhere">FileNotFoundError</span> … <span class="code-chip" style="font-size:17px;white-space:normal;overflow-wrap:anywhere">RussoOne-Regular.ttf</span></div><div class="v" style="font-size:19px;line-height:1.3">Нет <span class="code-chip">artist/fonts/RussoOne-Regular.ttf</span> или в имени опечатка</div></div>
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:19px;line-height:1.25"><span class="code-chip" style="font-size:17px;white-space:normal;overflow-wrap:anywhere">sqlite3.OperationalError: no such table: pictures</span></div><div class="v" style="font-size:19px;line-height:1.3"><span class="code-chip">init_db()</span> не вызывается до первого чтения базы</div></div>
+      <div class="kv-row" style="grid-template-columns:400px 1fr;padding:10px 4px;gap:22px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:19px;line-height:1.25">«Ошибка AI» в терминале с <span class="code-chip" style="font-size:17px">401</span> или <span class="code-chip" style="font-size:17px">402</span></div><div class="v" style="font-size:19px;line-height:1.3">Это DeepSeek: ключ не подошёл или на счёте школы нет денег. Скажите преподавателю — рисовать можно и без промпт-мастера</div></div>
+    </div>
+    <div class="ek-note" style="font-size:17px;line-height:1.35;padding:8px 18px">В облаке <span class="code-chip">ModuleNotFoundError</span> — пакета нет в <span class="code-chip">requirements.txt</span>. «Нет файла samples/samples.json» в облаке — папка <span class="code-chip">samples</span> не загрузилась на GitHub. Непонятную ошибку — целиком в тот же чат DeepSeek.</div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Пять привычек урока — дайте сделать скриншот слайда. Первая — промпт по формуле: подробный промпт даёт предсказуемую картинку, а бесплатный художник понимает английский лучше русского. Вторая — seed: случайность в нейросети управляемая, и записанный seed — способ повторить удачную картинку. Третья — вежливость к бесплатному сервису: одна картинка за раз и пауза 45 секунд; программа должна честно сказать, что случилось, и не падать. Четвёртая — правило галереи: файл и строка живут парой и удаляются вместе. Пятая — безопасность: реальных людей не рисуем — правила Pollinations запрещают дипфейки, поддельные картинки с настоящими людьми без согласия. Имён, адресов и школ в промптах нет: сервис может записать промпт внутрь файла картинки, а картинку потом увидят другие. И ещё: подпись pollinations.ai в углу не обрезаем.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Запомните</div>
+      <h2>Привычки <span class="acc">AI-художника</span></h2>
+    </div>
+    <div class="kv" style="margin-top:8px">
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">01 · Промпт — по формуле и по-английски</div><div class="v" style="font-size:20px;line-height:1.45">Кто, что делает, где, стиль, свет или ракурс. Коротко и конкретно.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">02 · Seed — ключ к повтору</div><div class="v" style="font-size:20px;line-height:1.45">Сохранили промпт и seed — картинку можно повторить. Нужна новая — новый seed.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">03 · Не чаще раза в 45 секунд</div><div class="v" style="font-size:20px;line-height:1.45">Бесплатный сервис один на всех. 402 и 503 — не поломка: подождите или возьмите из запаса.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">04 · Файл и строка — вместе</div><div class="v" style="font-size:20px;line-height:1.45">Удаляем кнопкой, а не руками в папке: иначе в галерее пустые места.</div></div>
+      <div class="kv-row" style="grid-template-columns:420px 1fr;padding:18px 4px;gap:28px"><div class="k" style="text-transform:none;letter-spacing:0;font-size:21px;line-height:1.3">05 · Без реальных людей и имён</div><div class="v" style="font-size:20px;line-height:1.45">Правила сервиса запрещают дипфейки, а промпт может попасть внутрь файла картинки.</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="Демо около 4 минут: начните на 53-й минуте и закончите не позже 57-й — на слайде 37 нужно время, чтобы каждый сохранил файлы ДЗ. Автор — тот, кого вы наметили на правке 3: у него работает промпт-мастер и, по возможности, рисует сервис. Остановите свою демонстрацию, чтобы автор включил свою, а после демо снова покажите слайды. Автор показывает не весь экран, а только окно браузера со своим художником; .env и терминал не показываем. До начала напомните правила: идеи — без реальных людей, имён одноклассников, страшного и взрослого. Неподходящую идею вы останавливаете до того, как автор её впишет. Первый одноклассник диктует идею по-русски голосом или пишет в чат группы и называет стиль. Автор вписывает идею, нажимает «Придумать промпт» — все видят английский промпт по формуле и русское название; спросите группу, где в промпте «кто», «где» и «свет». Автор выбирает стиль и нажимает «Нарисовать» — спиннер, потом карточка в галерее. Пока сервис рисует, второй одноклассник готовит свою идею: следующую картинку можно просить только через 45 секунд. Сервис не ответил — не страшно: все видят понятное сообщение, а автор показывает картинку из запаса и делает из неё мем по фразе одноклассника. Это и есть К4: программа своя, галерея своя, а идею дал другой человек. Если кто-то опубликовал художника, пусть пришлёт ссылку в чат группы: двое одноклассников открывают её у себя, берут картинки из запаса и пробуют промпт-мастера. Предупредите: в облаке сервис может ответить «занят» даже на первую картинку — адрес у облака общий; это не поломка. Не опубликовал никто — можно так же показать ваш эталон по ссылке (пункт 5 подготовки). Демонстрация у автора не включилась — проведите демо сами на lesson-24-demo (пункт 4), одноклассник диктует идею вам. У кого чего-то нет — по чек-листу видно, что доделать дома: все промпты будут в lesson24-dz.txt, его вы пришлёте на следующем слайде.">
+<div class="sl-body">
+    <div>
+      <div class="q-label">Чек-лист</div>
+      <h2>Что должно быть к <span class="acc">53-й минуте</span></h2>
+    </div>
+    <div class="grid-2">
+      <div class="info-card" style="padding:20px 26px;font-size:19px">
+        <h3 style="font-size:24px;margin-bottom:12px;color:var(--ek-green-deep)">Обязательно · на компьютере</h3>
+        <ul class="clean" style="gap:12px;font-size:19px">
+          <li style="font-size:19px"><span><span class="code-chip">compare.py</span>: две картинки или честная строка с ❌</span></li>
+          <li style="font-size:19px"><span>Галерея: своя картинка или картинки из запаса</span></li>
+          <li style="font-size:19px"><span>Промпт-мастер: идея по-русски → английский промпт</span></li>
+          <li style="font-size:19px"><span>Стиль, seed и «Ещё вариант»</span></li>
+          <li style="font-size:19px"><span>Поиск, фильтр, «Скачать» и «Удалить»</span></li>
+        </ul>
+      </div>
+      <div class="info-card" style="padding:20px 26px;font-size:19px">
+        <h3 style="font-size:24px;margin-bottom:12px;color:var(--ek-violet-deep)">Для успевающих</h3>
+        <ul class="clean" style="gap:12px;font-size:19px">
+          <li style="font-size:19px"><span>«В мем»: мем — новая карточка</span></li>
+          <li style="font-size:19px"><span>Репозиторий <span class="code-chip">ник-artist</span> и ссылка</span></li>
+          <li style="font-size:19px"><span>Не успели — промпты в <span class="code-chip">lesson24-dz.txt</span></span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="ek-note ek-note--green" style="font-size:18px">Демо: одноклассник диктует идею по-русски и стиль, автор проводит её через промпт-мастер — все видят английский промпт и картинку в галерее.</div>
+  </div>
+</section>
+
+<section class="slide slide--content"
+  data-notes="ДЗ примерно на 30 минут. Первым делом пришлите в чат группы файл lesson24-dz.txt (пункт 6 подготовки) и photos.zip (пункт 8): после звонка чат группы пропадёт, а файла слайдов у учеников нет. В lesson24-dz.txt текст ДЗ с этого слайда, все промпты урока и шаги публикации — по ним дома доделывают то, что не успели. Попросите каждого до конца звонка скачать оба файла, скопировать их в lesson-24 через проводник Windows или Finder и написать в чат группы «+». Тому, кто вошёл в звонок позже, пришлите файлы ещё раз. Моя выставка: тема — любая, например «животные-повара» или «город будущего». Пять картинок через промпт-мастер, в разных стилях, лучшая — в мем. Между картинками 45 секунд — на пять картинок уйдёт минут пять. Если сервис дома не рисует, выставку можно собрать из картинок, которые уже получились, и запаса, а мем сделать из любой. Не успели правки на уроке — сначала правки по промптам из файла, потом выставка. Промпт-детектив — главное для К2: одна идея, три промпта и один seed — его ставим в поле «Seed». Например: fox; a red fox reading a book in an autumn forest, morning light; то же самое со стилем «акварель». В detective.txt — три строки: что появилось на картинке с каждым промптом и почему. Если сервис дома не рисует, задание не пропадает: в detective.txt — три промпта и прогноз, чем будут отличаться картинки и почему. Когда сервис ответит, ученик рисует все три с одним seed и дописывает, угадал ли. Прогноз — тоже работа для К2: чтобы его сделать, надо прочитать промпт по формуле. Фото без подписи — для урока 25: там нейросеть будет смотреть на фото и сама описывать, что на нём. Предметы, питомец, еда, природа. Людей, документов, экранов с личными данными, адресов, номеров машин, школьной формы и табличек — нельзя: на уроке 25 фото уйдёт в AI-сервис, а значит, покинет компьютер. Перенести фото с телефона: кабелем, письмом самому себе или через облако. С iPhone фото может сохраниться в формате HEIC, а его Pillow сам не открывает, как мы знаем по уроку 23: на iPhone можно отправить фото как JPEG. Папку lesson-25/photos создайте заранее. Нет своих фото — распакуйте photos.zip в lesson-25/photos. По желанию — публикация художника по шагам из файла; ссылку пришлёте на уроке 25. Разбор — на слайде 3 урока 25: выставки и промпты. А мостик такой: галерея знает, что на картинке, только потому, что промпт писали мы. Про фото с телефона программа не знает ничего — на уроке 25 она научится смотреть сама.">
+<div class="sl-body" style="gap:8px;padding-top:40px;padding-bottom:36px">
+    <div>
+      <div class="q-label">Домашнее задание · около 30 минут</div>
+      <h2>Выставка, <span class="acc">промпт-детектив</span> и фото для урока 25</h2>
+    </div>
+    <p style="font-size:19px;line-height:1.4;margin:0">Сохраните до конца звонка файл <span class="code-chip">lesson24-dz.txt</span> из чата группы: в нём всё ДЗ, все промпты урока и шаги публикации.</p>
+    <div class="grid-3" style="gap:12px">
+      <div class="info-card" style="padding:20px 22px;font-size:20px">
+        <h3 style="font-size:26px;margin-bottom:10px">Моя выставка</h3>
+        <p style="font-size:20px;line-height:1.4">5 картинок на одну тему через промпт-мастер, в разных стилях. Лучшую — в мем. Не успели правки на уроке — промпты в файле.</p>
+      </div>
+      <div class="info-card" style="padding:20px 22px;font-size:20px">
+        <h3 style="font-size:26px;margin-bottom:10px">Промпт-детектив</h3>
+        <p style="font-size:20px;line-height:1.4">Одна идея в трёх промптах: короткий, подробный и подробный со стилем — с одним seed. В <span class="code-chip">lesson-24/detective.txt</span>: что изменилось на картинке и почему. Сервис не рисует — запишите промпты и прогноз, нарисуете позже.</p>
+      </div>
+      <div class="info-card" style="padding:20px 22px;font-size:20px">
+        <h3 style="font-size:26px;margin-bottom:10px">Фото без подписи</h3>
+        <p style="font-size:20px;line-height:1.4">5–8 фото предметов, питомца, еды или природы — в папку <span class="code-chip">lesson-25/photos</span>. С iPhone — в JPEG. Нет фото — <span class="code-chip">photos.zip</span> из чата группы.</p>
+      </div>
+    </div>
+    <div class="ek-note ek-note--red" style="font-size:19px;line-height:1.4;padding:12px 20px">На фото — без людей, документов, адресов, номеров машин и табличек. В идеях и промптах — без реальных людей и имён. По желанию — опубликуйте художника по шагам из файла.</div>
+  </div>
+</section>
+
+<section class="slide slide--green"
+  data-notes="Закройте урок. Главная мысль: AI-художник рисует из шума, шаг за шагом, а промпт подсказывает направление — поэтому подробный промпт даёт предсказуемую картинку, а seed позволяет её повторить. Вторая: бесплатный сервис — не гарантия; хорошая программа держит паузу, честно говорит, что случилось, и имеет запасной путь. Третья: галерея — это файл в папке плюс строка в базе, и удаляются они вместе. Напомните про ДЗ: выставка из пяти картинок, промпт-детектив и 5–8 фото без людей в lesson-25/photos; файл lesson24-dz.txt — в папке lesson-24. Похвалите группу: у каждого своя галерея, и в ней картинки, которых раньше не было. На уроке 25 программа научится смотреть на фото сама.">
+<div class="sl-orbit">
+    <i class="sl-ring"></i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:75px;top:20px;width:150px;height:150px;transform:rotate(-10deg)"><use href="#ek-i-trophy"/></svg>
+    <i class="sl-letter" style="left:466px;top:13px;width:78px;height:78px;--fs:36px">D</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1040px;top:15px;width:130px;height:130px;transform:rotate(12deg)"><use href="#ek-i-heart"/></svg>
+    <i class="sl-letter" style="left:68px;top:268px;width:100px;height:100px;--fs:46px">R</i>
+    <i class="sl-letter" style="left:1137px;top:327px;width:95px;height:95px;--fs:44px">A</i>
+    <i class="sl-letter" style="left:300px;top:590px;width:70px;height:70px;--fs:32px">W</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:102px;top:532px;width:125px;height:125px;transform:rotate(-15deg)"><use href="#ek-i-star"/></svg>
+    <i class="sl-letter" style="left:726px;top:613px;width:78px;height:78px;--fs:36px">S</i>
+    <svg class="sl-ico" viewBox="0 0 100 100" style="left:1045px;top:540px;width:110px;height:110px;transform:rotate(8deg)"><use href="#ek-i-gem"/></svg>
+  </div>
+  <div class="cover-center">
+    <div class="bubble">
+      <h1>До встречи<br>на уроке 25!</h1>
+      <p>Сегодня нейросеть рисовала по вашим идеям, а программа складывала картинки в собственную галерею. На уроке 25 нейросеть посмотрит на фото и сама расскажет, что на нём.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="notes" id="notes">
+  <div class="notes__header">Заметки преподавателя &middot; N — скрыть</div>
+  <div class="notes__body" id="notesBody">—</div>
+</div>
+
+<div class="hint"><kbd>←</kbd><kbd>→</kbd> слайды &middot; <kbd>N</kbd> заметки &middot; <kbd>F</kbd> весь экран</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="ek-i-trophy" viewBox="0 0 100 100"><path fill="currentColor" d="M24 16h52v12h8c6 0 10 4 10 10 0 15-11 25-23 27-3 5-8 9-14 10v8h14c4 0 7 3 7 7v4H22v-4c0-4 3-7 7-7h14v-8c-6-1-11-5-14-10C17 63 6 53 6 38c0-6 4-10 10-10h8V16zM24 36h-7c-2 0-4 2-4 4 0 8 5 15 12 18-1-5-1-10-1-16v-6zM76 36v6c0 6 0 11-1 16 7-3 12-10 12-18 0-2-2-4-4-4h-7z"/></symbol>
+<symbol id="ek-i-heart" viewBox="0 0 100 100"><path fill="currentColor" d="M50 88C28 72 10 56 10 38 10 24 21 14 34 14c6 0 12 3 16 8 4-5 10-8 16-8 13 0 24 10 24 24 0 18-18 34-40 50z"/></symbol>
+<symbol id="ek-i-star" viewBox="0 0 100 100"><path fill="currentColor" d="M50 8l12 27 29 3-22 20 6 29-25-15-25 15 6-29L9 38l29-3z"/></symbol>
+<symbol id="ek-i-gem" viewBox="0 0 100 100"><path fill="currentColor" d="M30 12h40l18 24-38 52L12 36zM36 20l-12 16h20zM64 20l-8 16h20zM50 22l-9 14h18zM26 44l20 30-8-30zM62 44l-8 30 20-30zM46 44h8l-4 26z"/></symbol>
+</defs></svg>
+
+<script>
+/* ============ Автомасштаб сцены ============ */
+(function(){
+  'use strict';
+  var stage = document.getElementById('deck');
+  function fit(){
+    var w = window.innerWidth, h = window.innerHeight;
+    if (!w || !h) return;
+    var s = Math.min(w / 1320, h / 780);
+    if (document.fullscreenElement) s = Math.min(w / 1280, h / 720);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+    stage.style.borderRadius = document.fullscreenElement ? '0' : '18px';
+  }
+  window.addEventListener('resize', fit);
+  document.addEventListener('fullscreenchange', fit);
+  fit();
+})();
+
+/* ============ Навигация по слайдам ============ */
+(function(){
+  'use strict';
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var total = slides.length;
+  var idx = 0;
+  document.getElementById('total').textContent = total;
+
+  var progressEl = document.getElementById('progress');
+  var currentEl = document.getElementById('current');
+  var notesPanel = document.getElementById('notes');
+  var notesBody = document.getElementById('notesBody');
+
+  slides.forEach(function(s, i){
+    if (s.classList.contains('slide--content')) s.setAttribute('data-page', i + 1);
+  });
+
+  function render(){
+    slides.forEach(function(s, i){
+      s.classList.remove('active', 'prev');
+      if (i === idx) s.classList.add('active');
+      else if (i < idx) s.classList.add('prev');
+    });
+    progressEl.style.width = ((idx + 1) / total * 100).toFixed(2) + '%';
+    currentEl.textContent = idx + 1;
+    notesBody.textContent = slides[idx].getAttribute('data-notes') || '—';
+  }
+
+  function go(n){ idx = Math.max(0, Math.min(total - 1, n)); render(); }
+  function next(){ go(idx + 1); }
+  function prev(){ go(idx - 1); }
+
+  document.addEventListener('keydown', function(e){
+    var active = document.activeElement;
+    if (active && (active.isContentEditable || active.tagName === 'TEXTAREA' || active.tagName === 'INPUT')) return;
+    switch (e.key){
+      case 'ArrowRight': case 'PageDown': case ' ':
+        e.preventDefault(); next(); break;
+      case 'ArrowLeft': case 'PageUp':
+        e.preventDefault(); prev(); break;
+      case 'Home': e.preventDefault(); go(0); break;
+      case 'End': e.preventDefault(); go(total - 1); break;
+      case 'f': case 'F': case 'а': case 'А':
+        e.preventDefault();
+        if (!document.fullscreenElement){ if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
+        else if (document.exitFullscreen) document.exitFullscreen();
+        break;
+      case 'n': case 'N': case 'т': case 'Т':
+        e.preventDefault(); notesPanel.classList.toggle('active'); break;
+      case 'Escape':
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+        notesPanel.classList.remove('active'); break;
+    }
+  });
+
+  var tx = 0, ty = 0;
+  document.addEventListener('touchstart', function(e){ tx = e.changedTouches[0].screenX; ty = e.changedTouches[0].screenY; }, { passive: true });
+  document.addEventListener('touchend', function(e){
+    var dx = e.changedTouches[0].screenX - tx, dy = e.changedTouches[0].screenY - ty;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)){ if (dx < 0) next(); else prev(); }
+  }, { passive: true });
+
+  document.addEventListener('click', function(e){
+    if (e.target.closest('a,button,input,textarea,code,pre,[contenteditable],.code-win,.term,.prompt-card,.quiz-box,.notes')) return;
+    var x = e.clientX, w = window.innerWidth;
+    if (x < w * 0.25) prev();
+    else if (x > w * 0.75) next();
+  });
+
+  render();
+})();
+
+/* ============ Квизы: показать ответ ============ */
+(function(){
+  'use strict';
+  Array.prototype.slice.call(document.querySelectorAll('.quiz-btn')).forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var box = btn.closest('.quiz-box');
+      var reveal = box && box.querySelector('.quiz-reveal');
+      if (!reveal) return;
+      var shown = reveal.classList.toggle('show');
+      btn.textContent = shown ? 'Скрыть ответ' : 'Показать ответ';
+    });
+  });
+})();
+</script>
+</body>
+</html>
